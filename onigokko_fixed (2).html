@@ -1,0 +1,2016 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>鬼ごっこ</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0e1a;--bg2:#111827;--bg3:#1a2234;--bg4:#1e2840;
+  --border:#2a3555;--border2:#3a4870;
+  --red:#ef4444;--red2:#dc2626;--red-bg:#1a0a0a;
+  --blue:#3b82f6;--blue2:#2563eb;--blue-bg:#0a0f1a;
+  --green:#22c55e;--green2:#16a34a;--green-bg:#0a1a0a;
+  --yellow:#eab308;--yellow2:#ca8a04;--yellow-bg:#1a1500;
+  --purple:#a855f7;--purple2:#9333ea;
+  --orange:#f97316;
+  --text:#f1f5f9;--text2:#94a3b8;--text3:#64748b;
+  --radius:10px;--radius2:16px;
+}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+.screen{display:none;min-height:100vh;flex-direction:column}
+.screen.active{display:flex}
+.topbar{background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:100}
+.topbar-title{font-size:16px;font-weight:700;flex:1}
+.topbar-badge{font-size:11px;padding:3px 8px;border-radius:20px;font-weight:600}
+.badge-oni{background:var(--red-bg);color:var(--red);border:1px solid var(--red2)}
+.badge-nige{background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue2)}
+.badge-host{background:#1a0f2e;color:var(--purple);border:1px solid var(--purple2)}
+.scroll-area{flex:1;overflow-y:auto;padding:12px;padding-bottom:80px}
+.card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius2);padding:16px;margin-bottom:12px}
+.card-title{font-size:13px;color:var(--text2);margin-bottom:8px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.btn{display:block;width:100%;padding:14px;border-radius:var(--radius);border:none;font-size:15px;font-weight:700;cursor:pointer;transition:all .15s;text-align:center}
+.btn-primary{background:var(--blue2);color:#fff}
+.btn-primary:hover{background:var(--blue)}
+.btn-red{background:var(--red2);color:#fff}
+.btn-red:hover{background:var(--red)}
+.btn-green{background:var(--green2);color:#fff}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border2)}
+.btn-ghost:hover{background:var(--bg4)}
+.btn-sm{font-size:13px;padding:8px 14px;width:auto;display:inline-block}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.inp{width:100%;background:var(--bg4);border:1px solid var(--border2);border-radius:var(--radius);padding:12px 14px;color:var(--text);font-size:15px}
+.inp:focus{outline:none;border-color:var(--blue)}
+.inp-group{margin-bottom:14px}
+.inp-label{font-size:13px;color:var(--text2);margin-bottom:6px;display:block}
+#screen-home{background:linear-gradient(160deg,#0a0e1a 0%,#0f1929 50%,#0a0e1a 100%);justify-content:center;align-items:center;padding:24px}
+.home-logo{font-size:56px;margin-bottom:8px;text-align:center}
+.home-title{font-size:28px;font-weight:900;text-align:center;margin-bottom:4px;letter-spacing:-1px}
+.home-sub{font-size:14px;color:var(--text2);text-align:center;margin-bottom:40px}
+.home-btns{width:100%;display:flex;flex-direction:column;gap:12px}
+.player-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.player-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0}
+.player-name{font-size:14px;font-weight:600;flex:1}
+.code-box{background:#0d1117;border:2px solid var(--border2);border-radius:var(--radius);padding:16px;text-align:center;margin-bottom:16px}
+.code-text{font-size:32px;font-weight:900;letter-spacing:8px;color:var(--yellow);font-family:monospace}
+.code-label{font-size:12px;color:var(--text3);margin-bottom:6px}
+.map-container{background:var(--bg3);border-radius:var(--radius);overflow:hidden;position:relative;width:100%;height:calc(100vw - 24px);max-height:65vh;min-height:260px;margin-bottom:12px}
+#leaflet-map{width:100%;height:100%}
+.leaflet-container{background:#0d1117}
+.mission-item{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start;cursor:pointer;transition:border-color .2s}
+.mission-item:hover{border-color:var(--border2)}
+.mission-item.expired{opacity:0.4;cursor:not-allowed;pointer-events:none}
+.mission-icon{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.mission-title{font-size:14px;font-weight:600;margin-bottom:2px}
+.mission-desc{font-size:12px;color:var(--text2)}
+.status-badge{font-size:10px;padding:2px 7px;border-radius:20px;font-weight:600;margin-top:4px;display:inline-block}
+.status-pending{background:#1a1000;color:var(--yellow);border:1px solid var(--yellow2)}
+.status-waiting{background:#0a0f2e;color:var(--blue);border:1px solid var(--blue2)}
+.status-done{background:#0a1a0a;color:var(--green);border:1px solid var(--green2)}
+.status-expired{background:#1a1a1a;color:var(--text3);border:1px solid #333}
+.chat-area{flex:1;overflow-y:auto;padding:12px 16px 8px;display:flex;flex-direction:column;gap:8px}
+.msg-bubble{max-width:75%;padding:8px 12px;border-radius:14px;font-size:13px;line-height:1.5}
+.msg-mine{background:var(--blue2);align-self:flex-end;border-bottom-right-radius:4px}
+.msg-other{background:var(--bg3);align-self:flex-start;border-bottom-left-radius:4px;border:1px solid var(--border)}
+.msg-name{font-size:11px;color:var(--text3);margin-bottom:2px}
+.msg-time{font-size:10px;opacity:.6;margin-top:2px;text-align:right}
+.chat-input-area{background:var(--bg2);border-top:1px solid var(--border);padding:10px 12px;display:flex;gap:8px;position:sticky;bottom:0}
+.chat-inp{flex:1;background:var(--bg4);border:1px solid var(--border2);border-radius:20px;padding:8px 14px;color:var(--text);font-size:14px}
+.chat-inp:focus{outline:none}
+.send-btn{background:var(--blue2);border:none;border-radius:50%;width:38px;height:38px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+.fullscreen-alert{position:fixed;inset:0;background:rgba(0,0,0,.97);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;text-align:center;padding:32px;cursor:pointer}
+.alert-icon{font-size:80px;margin-bottom:16px;animation:pulse 1s infinite}
+.alert-title{font-size:42px;font-weight:900;margin-bottom:8px;letter-spacing:-1px}
+.alert-sub{font-size:18px;color:var(--text2)}
+.alert-tap{font-size:13px;color:var(--text3);margin-top:20px}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+.alert-red .alert-title{color:var(--red)}
+.alert-blue .alert-title{color:var(--blue)}
+.alert-yellow .alert-title{color:var(--yellow)}
+.alert-green .alert-title{color:var(--green)}
+.notif-bar{position:fixed;top:0;left:0;right:0;background:var(--blue2);color:#fff;padding:10px 16px;z-index:9998;font-size:13px;font-weight:600;transform:translateY(-100%);transition:transform .3s;display:flex;align-items:center;gap:8px}
+.notif-bar.show{transform:translateY(0)}
+.notif-bar.notif-red{background:var(--red2)}
+.notif-bar.notif-green{background:var(--green2)}
+.approve-row{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}
+.approve-btn{background:var(--bg4);border:1px solid var(--border2);border-radius:20px;padding:6px 14px;color:var(--text);font-size:13px;cursor:pointer;transition:all .15s}
+.approve-btn.approved{background:var(--green2);border-color:var(--green2);color:#fff}
+.photo-msg{width:100%;max-width:220px;border-radius:10px;margin-top:4px;cursor:pointer}
+.sel{width:100%;background:var(--bg4);border:1px solid var(--border2);border-radius:var(--radius);padding:12px 14px;color:var(--text);font-size:14px}
+.sel:focus{outline:none;border-color:var(--blue)}
+.tabs{display:flex;background:var(--bg2);border-bottom:1px solid var(--border);position:sticky;top:57px;z-index:99}
+.tab-btn{flex:1;padding:10px;font-size:12px;color:var(--text3);background:none;border:none;border-bottom:2px solid transparent;cursor:pointer;transition:all .2s;font-weight:600}
+.tab-btn.active{color:var(--blue);border-bottom-color:var(--blue)}
+.warn-pill{background:var(--red-bg);color:var(--red);border:1px solid var(--red2);border-radius:20px;padding:4px 10px;font-size:12px;font-weight:700}
+.cp-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:12px;margin-bottom:8px;cursor:pointer;transition:border-color .2s}
+.cp-card:hover{border-color:var(--border2)}
+.cp-active{border-color:var(--green2)!important}
+.cp-closed{opacity:.45;pointer-events:none;cursor:not-allowed}
+.cp-time{font-size:12px;color:var(--text3)}
+.stars{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.star{position:absolute;background:#fff;border-radius:50%;animation:twinkle 3s infinite}
+@keyframes twinkle{0%,100%{opacity:.2}50%{opacity:.8}}
+.assign-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)}
+.assign-name{flex:1;font-size:14px}
+.assign-sel{background:var(--bg4);border:1px solid var(--border2);border-radius:6px;padding:4px 8px;color:var(--text);font-size:13px}
+.progress-bar{background:var(--bg4);border-radius:20px;height:6px;overflow:hidden;margin-top:8px}
+.progress-fill{height:100%;border-radius:20px;background:var(--blue2);transition:width .3s}
+.timer-display{font-size:28px;font-weight:900;font-family:monospace;color:var(--yellow);text-align:center;margin:8px 0}
+.list-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)}
+.list-label{font-size:14px}
+.list-val{font-size:14px;color:var(--text2)}
+.leaflet-tooltip{background:#111827;border:1px solid #2a3555;color:#f1f5f9;font-size:11px;font-weight:600;padding:2px 6px;border-radius:6px;box-shadow:none}
+.leaflet-label-start{background:#1a1500;border-color:#eab308;color:#eab308}
+.leaflet-label-goal{background:#0a1a0a;border-color:#22c55e;color:#22c55e}
+.leaflet-tile-pane{filter:brightness(0.85) saturate(0.7) hue-rotate(180deg) invert(1)}
+.leaflet-control-zoom a{background:var(--bg2);color:var(--text);border-color:var(--border)}
+.leaflet-control-zoom a:hover{background:var(--bg3)}
+.leaflet-control-attribution{background:rgba(0,0,0,0.5)!important;color:var(--text3)!important;font-size:9px}
+.leaflet-control-attribution a{color:var(--text3)!important}
+@keyframes markerPulse{0%,100%{transform:scale(1);opacity:0.5}50%{transform:scale(1.3);opacity:0.2}}
+.mission-list-editor{border:1px solid var(--border2);border-radius:var(--radius);overflow:hidden;margin-bottom:8px}
+.mission-list-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--bg4)}
+.mission-list-item:last-child{border-bottom:none}
+.mission-list-item input{flex:1;background:transparent;border:none;color:var(--text);font-size:13px}
+.mission-list-item input:focus{outline:none}
+.mission-list-item .del-btn{background:none;border:none;color:var(--text3);cursor:pointer;font-size:16px;padding:2px 6px}
+.add-item-row{display:flex;gap:8px;margin-top:8px}
+.oni-change-modal{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:9990;display:flex;align-items:center;justify-content:center;padding:20px}
+.oni-change-inner{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius2);padding:24px;max-width:360px;width:100%}
+</style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+
+<div class="notif-bar" id="notif-bar"><span id="notif-text"></span></div>
+
+<div class="fullscreen-alert" id="fs-alert" style="display:none" onclick="dismissAlert()">
+  <div class="alert-icon" id="fs-icon"></div>
+  <div class="alert-title" id="fs-title"></div>
+  <div class="alert-sub" id="fs-sub"></div>
+  <div class="alert-tap">タップして閉じる</div>
+</div>
+
+<!-- 鬼チーム変更モーダル -->
+<div class="oni-change-modal" id="oni-modal" style="display:none">
+  <div class="oni-change-inner">
+    <div style="font-size:20px;font-weight:900;margin-bottom:8px">👹 鬼チームを変更</div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:16px">捕まえたチームを新しい鬼に指定してください</div>
+    <div id="oni-modal-team-btns" style="display:flex;flex-direction:column;gap:10px"></div>
+    <button class="btn btn-ghost" onclick="closeOniModal()" style="margin-top:12px">キャンセル</button>
+  </div>
+</div>
+
+<!-- HOME -->
+<div id="screen-home" class="screen active">
+  <div class="home-logo">👹</div>
+  <div class="home-title">鬼ごっこ</div>
+  <div class="home-sub">公共交通機関でリアル鬼ごっこ</div>
+  <div class="home-btns">
+    <button class="btn btn-red" onclick="showScreen('screen-create')">🎮 ゲームを作成（ホスト）</button>
+    <button class="btn btn-primary" onclick="showScreen('screen-join')">🚪 ゲームに参加</button>
+    <button class="btn btn-ghost btn-sm" onclick="showDemoMode()" style="margin-top:8px">🎲 デモプレイ</button>
+    <button class="btn btn-ghost btn-sm" id="fb-config-btn" onclick="openFirebaseModal()" style="margin-top:4px;display:none">🔥 Firebase設定</button>
+    <button class="btn btn-ghost btn-sm" id="rejoin-btn" onclick="tryRejoin()" style="margin-top:4px;display:none;border-color:var(--green2);color:var(--green)">🔄 前のゲームに再入室</button>
+  </div>
+</div>
+
+<!-- CREATE -->
+<div id="screen-create" class="screen">
+  <div class="topbar">
+    <button class="btn btn-ghost btn-sm" onclick="showScreen('screen-home')">← 戻る</button>
+    <div class="topbar-title">ゲーム作成</div>
+  </div>
+  <div class="scroll-area">
+    <div class="card">
+      <div class="card-title">あなたの名前</div>
+      <input class="inp" id="host-name" placeholder="名前を入力" value="ホスト">
+    </div>
+    <div class="card">
+      <div class="card-title">📍 ゲームルート</div>
+      <div class="inp-group">
+        <label class="inp-label">スタート地点</label>
+        <input class="inp" id="start-place" value="名古屋駅">
+      </div>
+      <div class="inp-group">
+        <label class="inp-label">ゴール地点</label>
+        <input class="inp" id="goal-place" value="吉野駅（奈良）">
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">⏰ 開始時刻</div>
+      <div class="inp-group">
+        <label class="inp-label">逃げ開始時刻</label>
+        <input class="inp" id="escape-time" type="time" value="10:00">
+      </div>
+      <div class="inp-group">
+        <label class="inp-label">鬼の追跡開始時刻</label>
+        <input class="inp" id="oni-time" type="time" value="10:15">
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">🎯 指定ミッション設定</div>
+      <div class="inp-group">
+        <label class="inp-label">発令間隔（分）</label>
+        <input class="inp" id="mission-interval" type="number" value="30" min="5" max="120">
+      </div>
+      <div class="inp-group">
+        <label class="inp-label">達成制限時間（分）</label>
+        <input class="inp" id="mission-limit" type="number" value="45" min="5" max="120">
+      </div>
+      <div class="inp-group">
+        <label class="inp-label">指定ミッションリスト（1行1つ）</label>
+        <div class="mission-list-editor" id="designated-list"></div>
+        <div class="add-item-row">
+          <input class="inp" id="new-designated" placeholder="ミッション内容を入力" style="flex:1;padding:8px 12px;font-size:13px">
+          <button class="btn btn-primary btn-sm" onclick="addDesignatedItem()">＋追加</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">📋 常設ミッションリスト</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:10px">ゲーム開始時にここからランダムで10個選ばれます</div>
+      <div class="mission-list-editor" id="standing-list"></div>
+      <div class="add-item-row">
+        <input class="inp" id="new-standing" placeholder="ミッション内容を入力" style="flex:1;padding:8px 12px;font-size:13px">
+        <button class="btn btn-primary btn-sm" onclick="addStandingItem()">＋追加</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">📍 チェックポイント設定</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:10px">場所名と到着可能時間帯を設定してください</div>
+      <div id="cp-list-editor"></div>
+      <button class="btn btn-ghost btn-sm" onclick="addCheckpoint()" style="margin-top:8px">＋チェックポイント追加</button>
+    </div>
+    <button class="btn btn-red" onclick="createGame()" style="margin-top:4px;margin-bottom:20px">ゲームを作成する 👹</button>
+  </div>
+</div>
+
+<!-- JOIN -->
+<div id="screen-join" class="screen">
+  <div class="topbar">
+    <button class="btn btn-ghost btn-sm" onclick="showScreen('screen-home')">← 戻る</button>
+    <div class="topbar-title">ゲームに参加</div>
+  </div>
+  <div class="scroll-area">
+    <div class="card">
+      <div class="inp-group">
+        <label class="inp-label">入室コード（4桁）</label>
+        <input class="inp" id="join-code" placeholder="0000" maxlength="4" style="font-size:32px;font-weight:900;letter-spacing:8px;text-align:center;font-family:monospace">
+      </div>
+      <div class="inp-group">
+        <label class="inp-label">あなたの名前</label>
+        <input class="inp" id="join-name" placeholder="名前を入力">
+      </div>
+      <button class="btn btn-primary" onclick="joinGame()">参加する</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOBBY -->
+<div id="screen-lobby" class="screen">
+  <div class="topbar">
+    <div class="topbar-title">ロビー</div>
+    <span class="topbar-badge badge-host" id="lobby-role-badge">HOST</span>
+  </div>
+  <div class="scroll-area">
+    <div class="code-box">
+      <div class="code-label">入室コード</div>
+      <div class="code-text" id="lobby-code">----</div>
+      <div style="font-size:12px;color:var(--text3);margin-top:4px">このコードをシェアしよう！</div>
+    </div>
+    <div class="card">
+      <div class="card-title">参加プレイヤー (<span id="player-count">0</span>/6)</div>
+      <div id="player-list"></div>
+    </div>
+    <div class="card" id="team-assign-section" style="display:none">
+      <div class="card-title">チーム割り振り（ホスト）</div>
+      <div id="assign-list"></div>
+      <div class="inp-group" style="margin-top:12px">
+        <label class="inp-label">最初の鬼チーム</label>
+        <select class="sel" id="oni-team-sel">
+          <option value="A">Team A 🔴</option>
+          <option value="B">Team B 🔵</option>
+          <option value="C">Team C 🟢</option>
+        </select>
+      </div>
+    </div>
+    <div id="host-start-btn" style="display:none">
+      <div class="card" style="background:var(--red-bg);border-color:var(--red2)">
+        <div style="text-align:center;margin-bottom:12px">
+          <div style="font-size:20px;font-weight:700" id="lobby-route">---</div>
+          <div style="font-size:13px;color:var(--text2);margin-top:6px">逃げ: <span id="show-escape-time" style="color:var(--blue)">--:--</span> ／ 鬼: <span id="show-oni-time" style="color:var(--red)">--:--</span></div>
+        </div>
+        <button class="btn btn-red" id="start-game-btn" onclick="startGame()" disabled>👹 ゲーム開始！</button>
+        <div style="font-size:12px;color:var(--text3);text-align:center;margin-top:6px">2人以上で開始できます</div>
+      </div>
+    </div>
+    <div class="card" style="background:var(--bg4)">
+      <div style="font-size:12px;color:var(--text3);text-align:center">ホストがゲームを開始するまでお待ちください...</div>
+    </div>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="screen-game" class="screen">
+  <div class="topbar">
+    <div class="topbar-title" style="font-size:14px">👹 鬼ごっこ</div>
+    <span class="topbar-badge" id="game-role-badge">---</span>
+    <button class="btn btn-red btn-sm" id="game-oni-btn" style="display:none" onclick="openOniModal()">鬼を交代</button>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" id="tab-map" onclick="switchTab('map')">🗺️ 位置情報</button>
+    <button class="tab-btn" id="tab-mission" onclick="switchTab('mission')">🎯 ミッション</button>
+    <button class="tab-btn" id="tab-chat" onclick="switchTab('chat')">💬 チャット</button>
+    <button class="tab-btn" id="tab-status" onclick="switchTab('status')">📊 状況</button>
+  </div>
+
+  <!-- MAP TAB -->
+  <div id="tab-content-map" style="flex:1;overflow-y:auto;padding-bottom:10px">
+    <div style="position:relative">
+      <div class="map-container" style="border-radius:0;margin-bottom:0">
+        <div id="leaflet-map"></div>
+      </div>
+      <div id="map-warn-badge" class="warn-pill" style="display:none;position:absolute;top:10px;right:10px;z-index:1000">⚠️ 鬼が接近！</div>
+    </div>
+    <div style="padding:8px 12px 4px">
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <div style="font-size:11px;display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:50%;background:var(--red);display:inline-block"></span>Team A</div>
+        <div style="font-size:11px;display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:50%;background:var(--blue);display:inline-block"></span>Team B</div>
+        <div style="font-size:11px;display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:50%;background:var(--green);display:inline-block"></span>Team C</div>
+      </div>
+    </div>
+    <div style="padding:0 12px 80px">
+      <div id="oni-position-card" class="card" style="display:none">
+        <div class="card-title">👹 鬼の位置情報 <span style="font-weight:400;text-transform:none">(15分ごと更新)</span></div>
+        <div id="oni-pos-list"></div>
+        <div style="font-size:11px;color:var(--text3);margin-top:8px">次回更新まで: <span id="pos-update-countdown">--:--</span></div>
+      </div>
+      <div id="escape-positions-card" class="card" style="display:none">
+        <div class="card-title">🏃 逃げチームの位置 <span style="font-weight:400;text-transform:none">(リアルタイム)</span></div>
+        <div id="escape-pos-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MISSION TAB -->
+  <div id="tab-content-mission" style="display:none;flex:1;overflow-y:auto;padding:12px;padding-bottom:80px">
+    <div class="card">
+      <div class="card-title">🎯 指定ミッション</div>
+      <div id="active-mission-display"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📋 常設ミッション</div>
+      <div id="standing-missions-display"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📍 チェックポイント</div>
+      <div id="checkpoint-display"></div>
+    </div>
+  </div>
+
+  <!-- CHAT TAB -->
+  <div id="tab-content-chat" style="display:none;flex:1;flex-direction:column;height:calc(100vh - 110px)">
+    <div class="chat-area" id="main-chat-area"></div>
+    <div class="chat-input-area">
+      <input class="chat-inp" id="main-chat-inp" placeholder="メッセージを入力..." onkeydown="if(event.key==='Enter')sendMainChat()">
+      <button class="send-btn" onclick="sendMainChat()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- STATUS TAB -->
+  <div id="tab-content-status" style="display:none;flex:1;overflow-y:auto;padding:12px;padding-bottom:80px">
+    <div class="card">
+      <div class="card-title">ゲーム状態</div>
+      <div id="game-status-info"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">👥 全プレイヤー</div>
+      <div id="all-players-status"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">🏆 ミッション達成状況</div>
+      <div id="mission-score-board"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MISSION CHAT SCREEN -->
+<div id="screen-mission-chat" class="screen">
+  <div class="topbar">
+    <button class="btn btn-ghost btn-sm" onclick="closeMissionChat()">← 戻る</button>
+    <div class="topbar-title" id="mc-title" style="font-size:13px">ミッション</div>
+    <span id="mc-status" class="status-badge status-pending">未達成</span>
+  </div>
+  <div style="padding:12px;background:var(--bg3);border-bottom:1px solid var(--border)">
+    <div id="mc-desc" style="font-size:13px;color:var(--text2)"></div>
+    <div id="mc-timer" style="display:none;margin-top:6px;font-size:12px;color:var(--yellow)"></div>
+  </div>
+  <div id="mc-chat-area" style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;min-height:120px;max-height:calc(100vh - 310px)"></div>
+  <div style="padding:12px;background:var(--bg2);border-top:1px solid var(--border)">
+    <div style="font-size:12px;color:var(--text2);margin-bottom:6px">Approve状況</div>
+    <div id="mc-approve-row" class="approve-row"></div>
+    <div class="progress-bar" style="margin-top:8px"><div id="mc-approve-bar" class="progress-fill" style="width:0%"></div></div>
+  </div>
+  <div id="mc-input-area" style="padding:10px 12px;background:var(--bg2);border-top:1px solid var(--border);display:flex;gap:8px">
+    <input class="chat-inp" id="mc-msg-inp" placeholder="コメント..." style="flex:1" onkeydown="if(event.key==='Enter')sendMCMsg()">
+    <label class="send-btn" style="background:var(--bg4);cursor:pointer;font-size:18px" title="写真">
+      <input type="file" accept="image/*" capture="environment" style="display:none" onchange="handleMCPhoto(event)" id="mc-photo-input">📷
+    </label>
+    <button class="send-btn" onclick="sendMCMsg()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+    </button>
+  </div>
+</div>
+
+<!-- FIREBASE MODAL -->
+<div id="modal-firebase" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:9999;padding:20px;overflow-y:auto">
+  <div style="max-width:480px;margin:0 auto;padding-top:20px">
+    <div style="font-size:22px;font-weight:900;margin-bottom:4px">🔥 Firebase 設定</div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:20px">オンラインプレイに必要です。<a href="https://console.firebase.google.com/" target="_blank" style="color:var(--blue)">Firebase Console</a> でRealtime Databaseを有効化してください。</div>
+    <div class="inp-group"><label class="inp-label">apiKey</label><input class="inp" id="fb-apikey" placeholder="AIzaSy..."></div>
+    <div class="inp-group"><label class="inp-label">projectId</label><input class="inp" id="fb-projectid" placeholder="my-project-xxxxx"></div>
+    <div class="inp-group"><label class="inp-label">databaseURL</label><input class="inp" id="fb-dburl" placeholder="https://my-project-default-rtdb.firebaseio.com"></div>
+    <div id="fb-error" style="color:var(--red);font-size:13px;margin-bottom:10px;display:none"></div>
+    <button class="btn btn-primary" onclick="saveFirebaseConfig()" style="margin-bottom:10px">接続テスト & 保存</button>
+    <button class="btn btn-ghost" onclick="closeFirebaseModal()">キャンセル</button>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+let state = {
+  screen: 'home', myName: '', myId: '', isHost: false,
+  gameCode: '', gameData: null, currentMissionId: null,
+  currentMissionType: null, // 'designated'|'standing'|'checkpoint'
+  currentTab: 'map',
+  _escapeAlertShown: false, _oniAlertShown: false,
+  _warnShown: false, _lastMissionIssuedIdx: -1,
+  _oniPosLastUpdate: 0, // timestamp of last oni position reveal to escapers
+  _posUpdateInterval: null,
+  mapInterval: null,
+  _isDemoMode: false,
+};
+const STORAGE_KEY = 'oni_game_v4';
+const FB_CONFIG_KEY = 'oni_fb_config';
+const SESSION_KEY = 'oni_session_v4';
+
+function saveSession() {
+  if (!state.myId || !state.gameCode) return;
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify({
+      myId: state.myId, myName: state.myName,
+      gameCode: state.gameCode, isHost: state.isHost,
+      ts: Date.now()
+    }));
+  } catch(e) {}
+}
+
+function loadSession() {
+  try { const d = localStorage.getItem(SESSION_KEY); return d ? JSON.parse(d) : null; } catch(e) { return null; }
+}
+
+function clearSession() {
+  try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
+}
+function genId() { return Math.random().toString(36).substr(2, 9); }
+function genCode() { return String(Math.floor(1000 + Math.random() * 9000)); }
+function now() { return Date.now(); }
+function teamColor(t) { return { A: '#ef4444', B: '#3b82f6', C: '#22c55e' }[t] || '#888'; }
+function teamBg(t) { return { A: '#1a0505', B: '#050a1a', C: '#051a05' }[t] || '#111'; }
+
+// ─────────────────────────────────────────────
+// FIREBASE
+// ─────────────────────────────────────────────
+let fbApp = null, fbDb = null, fbListener = null;
+
+function initFirebase(cfg) {
+  try {
+    firebase.apps.filter(a => a.name.startsWith('oni_')).forEach(a => { try { a.delete(); } catch(e) {} });
+    fbApp = firebase.initializeApp(cfg, 'oni_' + Date.now());
+    fbDb = firebase.database(fbApp);
+    return true;
+  } catch(e) { console.error('Firebase init error', e); return false; }
+}
+function loadFbConfig() {
+  if (typeof HARDCODED_FB_CONFIG !== 'undefined') return HARDCODED_FB_CONFIG;
+  try { const s = localStorage.getItem(FB_CONFIG_KEY); return s ? JSON.parse(s) : null; } catch(e) { return null; }
+}
+function openFirebaseModal() {
+  const cfg = loadFbConfig();
+  if (cfg) { document.getElementById('fb-apikey').value = cfg.apiKey||''; document.getElementById('fb-projectid').value = cfg.projectId||''; document.getElementById('fb-dburl').value = cfg.databaseURL||''; }
+  document.getElementById('modal-firebase').style.display = 'block';
+}
+function closeFirebaseModal() { document.getElementById('modal-firebase').style.display = 'none'; }
+async function saveFirebaseConfig() {
+  const cfg = { apiKey: document.getElementById('fb-apikey').value.trim(), projectId: document.getElementById('fb-projectid').value.trim(), databaseURL: document.getElementById('fb-dburl').value.trim() };
+  cfg.authDomain = cfg.projectId + '.firebaseapp.com';
+  const errEl = document.getElementById('fb-error'); errEl.style.display = 'none';
+  if (!cfg.apiKey || !cfg.projectId || !cfg.databaseURL) { errEl.textContent = 'すべての項目を入力してください'; errEl.style.display = 'block'; return; }
+  if (!initFirebase(cfg)) { errEl.textContent = 'Firebase初期化失敗'; errEl.style.display = 'block'; return; }
+  try {
+    await fbDb.ref('_ping').set({ ts: Date.now() });
+    localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(cfg));
+    closeFirebaseModal();
+    showNotif('✅ Firebase接続成功！', 'green');
+  } catch(e) {
+    errEl.textContent = '接続失敗: ' + e.message; errEl.style.display = 'block';
+  }
+}
+
+// ─────────────────────────────────────────────
+// STORAGE
+// ─────────────────────────────────────────────
+async function saveGame(data) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch(e) {}
+  if (fbDb && data && data.code) {
+    try { await fbDb.ref('games/' + data.code).set(data); } catch(e) { console.warn('FB write err', e); }
+  }
+}
+function loadGame() { try { const d = localStorage.getItem(STORAGE_KEY); return d ? JSON.parse(d) : null; } catch(e) { return null; } }
+
+function subscribeToGame(code) {
+  if (!fbDb) return;
+  if (fbListener) { try { fbDb.ref('games/' + state.gameCode).off('value', fbListener); } catch(e) {} fbListener = null; }
+  fbListener = fbDb.ref('games/' + code).on('value', snap => {
+    const data = snap.val(); if (!data) return;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch(e) {}
+    state.gameData = data;
+    if (state.screen === 'screen-lobby') {
+      if (data.phase === 'playing') { enterGame(data); return; }
+      renderLobbyPlayers(data);
+    } else if (state.screen === 'screen-game') {
+      updateGameUI(data);
+      if (state.currentTab === 'map') renderMapTab(data);
+      else if (state.currentTab === 'mission') renderMissions(data);
+      else if (state.currentTab === 'chat') renderMainChat(data);
+      else if (state.currentTab === 'status') renderStatusTab(data);
+      checkProximity(data); checkTimeEvents(data);
+    } else if (state.screen === 'screen-mission-chat' && state.currentMissionId) {
+      renderMCChat(state.currentMissionId); renderMCApprove(state.currentMissionId);
+    }
+  });
+}
+
+// ─────────────────────────────────────────────
+// STARS
+// ─────────────────────────────────────────────
+(function() {
+  const c = document.getElementById('stars');
+  for (let i = 0; i < 40; i++) {
+    const s = document.createElement('div'); s.className = 'star';
+    const size = Math.random() * 2 + 1;
+    s.style.cssText = `width:${size}px;height:${size}px;top:${Math.random()*100}%;left:${Math.random()*100}%;animation-delay:${Math.random()*3}s;animation-duration:${2+Math.random()*4}s`;
+    c.appendChild(s);
+  }
+})();
+
+// ─────────────────────────────────────────────
+// UI HELPERS
+// ─────────────────────────────────────────────
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  state.screen = id;
+  // Stop GPS tracking when leaving the game
+  if (id !== 'screen-game' && id !== 'screen-mission-chat') {
+    stopGpsTracking();
+    if (id === 'screen-home') { state._isDemoMode = false; clearSession(); }
+  }
+}
+let alertTimer = null;
+function showAlert(icon, title, sub, type, duration = 0) {
+  const el = document.getElementById('fs-alert');
+  document.getElementById('fs-icon').textContent = icon;
+  document.getElementById('fs-title').textContent = title;
+  document.getElementById('fs-sub').textContent = sub;
+  el.className = 'fullscreen-alert alert-' + type;
+  el.style.display = 'flex';
+  if (alertTimer) clearTimeout(alertTimer);
+  if (duration > 0) alertTimer = setTimeout(() => el.style.display = 'none', duration);
+}
+function dismissAlert() { document.getElementById('fs-alert').style.display = 'none'; }
+function showNotif(text, type = '', duration = 4000) {
+  const bar = document.getElementById('notif-bar');
+  document.getElementById('notif-text').textContent = text;
+  bar.className = 'notif-bar notif-' + type;
+  bar.classList.add('show');
+  setTimeout(() => bar.classList.remove('show'), duration);
+}
+
+// ─────────────────────────────────────────────
+// CREATE SCREEN — Mission list editors
+// ─────────────────────────────────────────────
+const DEFAULT_DESIGNATED = ['同一車両に乗る（証拠写真）', '神社仏閣を参拝する', 'コンビニで何かを買う', '地名が入った看板と撮影', '3種類以上の交通機関を使う'];
+const DEFAULT_STANDING = ['電車で自撮り', '駅のスタンプを押して撮影', '改札を通る瞬間を撮影', '車窓からの絶景を撮影', 'ご当地グルメを食べる', 'エスカレーターを撮影', '時刻表を撮影', '乗り換えホームを撮影', '面白い看板を撮影', '橋の上から川を撮影', '駅弁を購入して撮影', '神社仏閣を撮影'];
+
+function renderMissionListEditor(containerId, items) {
+  const c = document.getElementById(containerId); c.innerHTML = '';
+  items.forEach((item, i) => {
+    const row = document.createElement('div'); row.className = 'mission-list-item';
+    row.innerHTML = `<span style="font-size:14px;color:var(--text3);flex-shrink:0">${i+1}.</span><input value="${item}" onchange="updateListItem('${containerId}',${i},this.value)"><button class="del-btn" onclick="removeListItem('${containerId}',${i})">✕</button>`;
+    c.appendChild(row);
+  });
+}
+let designatedItems = [...DEFAULT_DESIGNATED];
+let standingItems = [...DEFAULT_STANDING];
+function updateListItem(id, i, val) { (id === 'designated-list' ? designatedItems : standingItems)[i] = val; }
+function removeListItem(id, i) {
+  if (id === 'designated-list') { designatedItems.splice(i, 1); renderMissionListEditor('designated-list', designatedItems); }
+  else { standingItems.splice(i, 1); renderMissionListEditor('standing-list', standingItems); }
+}
+function addDesignatedItem() {
+  const inp = document.getElementById('new-designated'); const v = inp.value.trim(); if (!v) return;
+  designatedItems.push(v); inp.value = ''; renderMissionListEditor('designated-list', designatedItems);
+}
+function addStandingItem() {
+  const inp = document.getElementById('new-standing'); const v = inp.value.trim(); if (!v) return;
+  standingItems.push(v); inp.value = ''; renderMissionListEditor('standing-list', standingItems);
+}
+
+let checkpointDraft = [{ name: '津駅', startTime: '11:00', endTime: '12:00' }];
+function renderCPEditor() {
+  const c = document.getElementById('cp-list-editor'); c.innerHTML = '';
+  checkpointDraft.forEach((cp, i) => {
+    const d = document.createElement('div');
+    d.style.cssText = 'background:var(--bg4);border:1px solid var(--border2);border-radius:var(--radius);padding:10px 12px;margin-bottom:8px';
+    d.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span style="font-size:13px;font-weight:600">チェックポイント ${i+1}</span><button class="del-btn" onclick="removeCP(${i})">✕</button></div>
+      <div class="inp-group"><label class="inp-label">場所名</label><input class="inp" style="padding:8px 10px;font-size:13px" value="${cp.name}" onchange="updateCP(${i},'name',this.value)"></div>
+      <div style="display:flex;gap:8px">
+        <div class="inp-group" style="flex:1;margin-bottom:0"><label class="inp-label">到着開始</label><input class="inp" type="time" style="padding:8px 10px;font-size:13px" value="${cp.startTime}" onchange="updateCP(${i},'startTime',this.value)"></div>
+        <div class="inp-group" style="flex:1;margin-bottom:0"><label class="inp-label">到着終了</label><input class="inp" type="time" style="padding:8px 10px;font-size:13px" value="${cp.endTime}" onchange="updateCP(${i},'endTime',this.value)"></div>
+      </div>`;
+    c.appendChild(d);
+  });
+}
+function updateCP(i, k, v) { checkpointDraft[i][k] = v; }
+function removeCP(i) { checkpointDraft.splice(i, 1); renderCPEditor(); }
+function addCheckpoint() { checkpointDraft.push({ name: '', startTime: '12:00', endTime: '13:00' }); renderCPEditor(); }
+
+// init create screen lists
+renderMissionListEditor('designated-list', designatedItems);
+renderMissionListEditor('standing-list', standingItems);
+renderCPEditor();
+
+// ─────────────────────────────────────────────
+// CREATE GAME
+// ─────────────────────────────────────────────
+async function createGame() {
+  const name = document.getElementById('host-name').value.trim() || 'ホスト';
+  const code = genCode();
+  const playerId = genId();
+
+  // build checkpoint objects
+  const checkpoints = checkpointDraft.map((cp, i) => ({
+    id: 'cp' + i,
+    name: cp.name || ('チェックポイント' + (i+1)),
+    startTime: cp.startTime,
+    endTime: cp.endTime,
+    status: 'pending', // pending | open | closed
+    approvals: {},
+    missionChats: []
+  }));
+
+  // build standing missions (random 10)
+  const shuffled = [...standingItems].sort(() => Math.random() - .5).slice(0, 10);
+  const standingMissions = shuffled.map((title, i) => ({
+    id: 'sm' + i, title, icon: '📋',
+    status: 'pending', approvals: {}, missionChats: []
+  }));
+
+  const game = {
+    code, hostId: playerId,
+    start: document.getElementById('start-place').value || '名古屋駅',
+    goal: document.getElementById('goal-place').value || '吉野駅',
+    escapeTime: document.getElementById('escape-time').value,
+    oniTime: document.getElementById('oni-time').value,
+    missionInterval: parseInt(document.getElementById('mission-interval').value) || 30,
+    missionLimit: parseInt(document.getElementById('mission-limit').value) || 45,
+    designatedPool: [...designatedItems], // full pool kept for issuance
+    standingMissions,
+    checkpoints,
+    activeMission: null,
+    issuedMissions: [], // history of issued designated missions
+    phase: 'lobby',
+    oniTeam: 'A',
+    teams: { A: [], B: [], C: [] },
+    players: {},
+    positions: {},
+    oniPositionSnapshot: {}, // positions revealed to escapers (updated every 15min)
+    oniPosLastReveal: 0,
+    chat: [],
+    missionChats: {},
+    approvals: {},
+    photoSubmitters: {},
+    createdAt: now(),
+    lastUpdate: now()
+  };
+  game.players[playerId] = { id: playerId, name, team: 'A', isHost: true, online: true, lastSeen: now() };
+  game.teams.A.push(playerId);
+
+  showNotif('🔄 ゲームを作成中... (座標取得)', '', 3000);
+  game.routePoints = await buildRoute(game.start, game.goal);
+
+  await saveGame(game);
+  state.myId = playerId; state.myName = name; state.isHost = true;
+  state.gameCode = code; state.gameData = game;
+  saveSession();
+  openLobby(game, true);
+}
+
+// ─────────────────────────────────────────────
+// JOIN GAME
+// ─────────────────────────────────────────────
+async function joinGame() {
+  const code = document.getElementById('join-code').value.trim();
+  const name = document.getElementById('join-name').value.trim() || 'プレイヤー';
+  if (!code) { showNotif('❌ 入室コードを入力してください', 'red'); return; }
+  if (!/^\d{4}$/.test(code)) { showNotif('❌ 4桁の数字を入力してください', 'red'); return; }
+
+  let game = null;
+  if (fbDb) {
+    try {
+      showNotif('🔍 部屋を検索中...');
+      const snap = await fbDb.ref('games/' + code).once('value');
+      game = snap.val();
+      console.log('[joinGame] snap:', game);
+    } catch(e) {
+      console.error('[joinGame] FB error:', e);
+      showNotif('❌ Firebase接続エラー: ' + e.message, 'red'); return;
+    }
+  } else {
+    const local = loadGame();
+    if (local && String(local.code) === String(code)) game = local;
+  }
+
+  if (!game) { showNotif('❌ 部屋が見つかりません', 'red'); return; }
+  if (String(game.code) !== String(code)) { showNotif('❌ コードが正しくありません', 'red'); return; }
+  if (game.phase === 'playing') { showNotif('❌ このゲームはすでに開始しています', 'red'); return; }
+  if (!game.players) game.players = {};
+  if (!game.teams) game.teams = { A: [], B: [], C: [] };
+  if (Object.keys(game.players).length >= 6) { showNotif('❌ 満員です（6人）', 'red'); return; }
+
+  const playerId = genId();
+  // assign to least-populated team (B or C first)
+  const counts = { A: (game.teams.A||[]).length, B: (game.teams.B||[]).length, C: (game.teams.C||[]).length };
+  const team = Object.entries(counts).sort((a,b) => a[1]-b[1])[0][0];
+  game.players[playerId] = { id: playerId, name, team, isHost: false, online: true, lastSeen: now() };
+  if (!game.teams[team]) game.teams[team] = [];
+  game.teams[team].push(playerId);
+  game.lastUpdate = now();
+
+  try { await saveGame(game); } catch(e) { showNotif('❌ 参加に失敗しました: ' + e.message, 'red'); return; }
+  state.myId = playerId; state.myName = name; state.isHost = false;
+  state.gameCode = code; state.gameData = game;
+  saveSession();
+  showNotif('✅ 参加しました！', 'green');
+  openLobby(game, false);
+}
+
+// ─────────────────────────────────────────────
+// LOBBY
+// ─────────────────────────────────────────────
+function openLobby(game, isHost) {
+  showScreen('screen-lobby');
+  document.getElementById('lobby-code').textContent = game.code;
+  document.getElementById('lobby-route').textContent = `${game.start} → ${game.goal}`;
+  document.getElementById('show-escape-time').textContent = game.escapeTime;
+  document.getElementById('show-oni-time').textContent = game.oniTime;
+  document.getElementById('lobby-role-badge').textContent = isHost ? 'HOST' : 'PLAYER';
+  document.getElementById('lobby-role-badge').className = 'topbar-badge ' + (isHost ? 'badge-host' : 'badge-nige');
+  if (isHost) {
+    document.getElementById('team-assign-section').style.display = 'block';
+    document.getElementById('host-start-btn').style.display = 'block';
+  }
+  renderLobbyPlayers(game);
+  subscribeToGame(game.code);
+  if (!fbDb) {
+    const poll = setInterval(() => {
+      const g = loadGame();
+      if (!g || g.code !== state.gameCode) return;
+      if (g.phase === 'playing' && state.screen === 'screen-lobby') { clearInterval(poll); state.gameData = g; enterGame(g); return; }
+      state.gameData = g; renderLobbyPlayers(g);
+    }, 2000);
+  }
+}
+
+function renderLobbyPlayers(game) {
+  const players = Object.values(game.players);
+  document.getElementById('player-count').textContent = players.length;
+  const list = document.getElementById('player-list'); list.innerHTML = '';
+  const tc = { A: '#ef4444', B: '#3b82f6', C: '#22c55e' };
+  const tb = { A: '#300a0a', B: '#0a0f30', C: '#0a300a' };
+  players.forEach(p => {
+    const row = document.createElement('div'); row.className = 'player-row';
+    row.innerHTML = `<div class="player-avatar" style="background:${tb[p.team]||'#1a1a2e'};color:${tc[p.team]||'#aaa'}">${p.name[0]||'?'}</div><div class="player-name">${p.name}${p.isHost?' 👑':''}</div><span class="topbar-badge" style="background:${tb[p.team]};color:${tc[p.team]};border:1px solid ${tc[p.team]}">Team ${p.team}</span>`;
+    list.appendChild(row);
+  });
+  if (state.isHost) {
+    const al = document.getElementById('assign-list'); al.innerHTML = '';
+    players.forEach(p => {
+      const row = document.createElement('div'); row.className = 'assign-row';
+      row.innerHTML = `<div class="assign-name">${p.name}</div><select class="assign-sel" data-pid="${p.id}" onchange="reassignPlayer(this)"><option value="A" ${p.team==='A'?'selected':''}>Team A 🔴</option><option value="B" ${p.team==='B'?'selected':''}>Team B 🔵</option><option value="C" ${p.team==='C'?'selected':''}>Team C 🟢</option></select>`;
+      al.appendChild(row);
+    });
+  }
+  const startBtn = document.getElementById('start-game-btn');
+  if (startBtn) startBtn.disabled = players.length < 2;
+}
+
+async function reassignPlayer(sel) {
+  const pid = sel.dataset.pid; const newTeam = sel.value;
+  const game = state.gameData || loadGame(); if (!game) return;
+  const oldTeam = game.players[pid].team;
+  game.teams[oldTeam] = (game.teams[oldTeam]||[]).filter(id => id !== pid);
+  game.players[pid].team = newTeam;
+  if (!game.teams[newTeam]) game.teams[newTeam] = [];
+  if (!game.teams[newTeam].includes(pid)) game.teams[newTeam].push(pid);
+  game.lastUpdate = now(); await saveGame(game); state.gameData = game;
+}
+
+// ─────────────────────────────────────────────
+// START GAME
+// ─────────────────────────────────────────────
+async function startGame() {
+  const btn = document.getElementById('start-game-btn');
+  btn.disabled = true; btn.textContent = '⏳ 開始中...';
+
+  const game = state.gameData || loadGame();
+  if (!game) { showNotif('❌ ゲームデータが見つかりません', 'red'); btn.disabled = false; btn.textContent = '👹 ゲーム開始！'; return; }
+
+  game.oniTeam = document.getElementById('oni-team-sel').value;
+  game.phase = 'playing';
+  game.startedAt = now();
+
+  // Set initial positions from routePoints start (will be overwritten by GPS on game entry)
+  const pts = game.routePoints || generateRoute(game.start, game.goal);
+  game.routePoints = pts;
+  const players = Object.values(game.players);
+  const startPt = pts[0];
+  game.positions = {};
+  players.forEach((p) => {
+    // Place everyone at the start point initially; real GPS will overwrite immediately on enterGame
+    game.positions[p.id] = { lat: startPt.lat, lng: startPt.lng, station: startPt.name, ts: now(), ptIdx: 0 };
+  });
+  game.oniPositionSnapshot = {};
+  game.oniPosLastReveal = 0;
+  game.lastUpdate = now();
+
+  try {
+    await saveGame(game);
+    state.gameData = game;
+    showNotif('✅ ゲーム開始！', 'green');
+    enterGame(game);
+  } catch(e) {
+    console.error('startGame save error:', e);
+    showNotif('❌ 開始に失敗しました: ' + e.message, 'red');
+    btn.disabled = false; btn.textContent = '👹 ゲーム開始！';
+  }
+}
+
+// ─────────────────────────────────────────────
+// GAME ROUTE — Geocode start/goal via Nominatim
+// ─────────────────────────────────────────────
+async function geocodePlace(placeName) {
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(placeName)}&limit=1&accept-language=ja`;
+    const res = await fetch(url, { headers: { 'Accept-Language': 'ja' } });
+    const data = await res.json();
+    if (data && data[0]) {
+      return { name: placeName, lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+    }
+  } catch(e) { console.warn('Geocode failed for', placeName, e); }
+  return null;
+}
+
+async function buildRoute(startName, goalName) {
+  // Try to geocode both endpoints
+  const [s, g] = await Promise.all([geocodePlace(startName), geocodePlace(goalName)]);
+  if (!s || !g) {
+    // Fallback: return just the two points with Tokyo as default if all fails
+    const fallbackS = s || { name: startName, lat: 35.6812, lng: 139.7671 };
+    const fallbackG = g || { name: goalName, lat: 35.6812, lng: 139.7671 };
+    return [
+      { ...fallbackS, ptIdx: 0 },
+      { ...fallbackG, ptIdx: 1 }
+    ];
+  }
+  // Build a 2-point route; intermediate points can be added manually via checkpoints
+  return [
+    { name: s.name, lat: s.lat, lng: s.lng, ptIdx: 0 },
+    { name: g.name, lat: g.lat, lng: g.lng, ptIdx: 1 }
+  ];
+}
+
+// Sync wrapper kept for demo mode (uses hardcoded Nagoya→Yoshino)
+function generateRoute(start, goal) {
+  return [
+    {name:'名古屋駅',lat:35.1709,lng:136.8815,ptIdx:0},
+    {name:'四日市駅',lat:34.9657,lng:136.6241,ptIdx:1},
+    {name:'津駅',lat:34.7246,lng:136.5071,ptIdx:2},
+    {name:'松阪駅',lat:34.5759,lng:136.5277,ptIdx:3},
+    {name:'多気駅',lat:34.4618,lng:136.5402,ptIdx:4},
+    {name:'伊勢市駅',lat:34.4862,lng:136.7041,ptIdx:5},
+    {name:'大和八木駅',lat:34.5103,lng:135.7947,ptIdx:6},
+    {name:'橿原神宮前',lat:34.4561,lng:135.7956,ptIdx:7},
+    {name:'吉野口',lat:34.4024,lng:135.7548,ptIdx:8},
+    {name:'下市口',lat:34.3897,lng:135.7115,ptIdx:9},
+    {name:'吉野駅',lat:34.3769,lng:135.6975,ptIdx:10}
+  ];
+}
+
+// ─────────────────────────────────────────────
+// ENTER GAME
+// ─────────────────────────────────────────────
+function enterGame(game) {
+  showScreen('screen-game');
+  state.gameData = game;
+  state._escapeAlertShown = false;
+  state._oniAlertShown = false;
+  if (leafletMap) { leafletMap.remove(); leafletMap = null; leafletMarkers = {}; }
+  updateGameUI(game);
+  switchTab('map');
+  subscribeToGame(game.code);
+  saveSession();
+
+  // Start real GPS tracking (only for non-demo mode)
+  if (!state._isDemoMode) {
+    startGpsTracking();
+  }
+
+  if (state.mapInterval) clearInterval(state.mapInterval);
+  state.mapInterval = setInterval(() => {
+    // In demo mode, simulate movement; otherwise GPS handles position updates
+    if (state._isDemoMode) simulateMovement();
+
+    const g = state.gameData || loadGame(); if (!g) return;
+    checkTimeEvents(g);
+    checkProximity(g);
+    checkMissionIssuance(g);
+    checkCheckpointWindows(g);
+    if (!fbDb) {
+      const fresh = loadGame(); if (!fresh) return;
+      state.gameData = fresh;
+      if (state.screen === 'screen-game') {
+        if (state.currentTab === 'map') renderMapTab(fresh);
+        else if (state.currentTab === 'mission') renderMissions(fresh);
+        else if (state.currentTab === 'status') renderStatusTab(fresh);
+        else if (state.currentTab === 'chat') renderMainChat(fresh);
+      }
+    }
+  }, 5000);
+}
+
+// ─────────────────────────────────────────────
+// GAME UI
+// ─────────────────────────────────────────────
+function updateGameUI(game) {
+  const me = game.players[state.myId]; if (!me) return;
+  const isOni = game.oniTeam === me.team;
+  const badge = document.getElementById('game-role-badge');
+  if (isOni) {
+    badge.textContent = '👹 鬼チーム'; badge.className = 'topbar-badge badge-oni';
+    document.getElementById('game-oni-btn').style.display = 'block';
+  } else {
+    badge.textContent = '🏃 逃げチーム'; badge.className = 'topbar-badge badge-nige';
+    document.getElementById('game-oni-btn').style.display = 'none';
+  }
+}
+
+// ─────────────────────────────────────────────
+// MAP
+// ─────────────────────────────────────────────
+let leafletMap = null, leafletMarkers = {};
+
+function initLeafletMap(game) {
+  if (leafletMap) { leafletMap.remove(); leafletMap = null; leafletMarkers = {}; }
+  const pts = game.routePoints || [];
+  // Center on my position if available, else on route start
+  const myPos = (game.positions || {})[state.myId];
+  let center, zoom;
+  if (myPos && myPos.lat && myPos.lng) {
+    center = [myPos.lat, myPos.lng]; zoom = 13;
+  } else if (pts.length) {
+    center = [pts[0].lat, pts[0].lng]; zoom = 9;
+  } else {
+    center = [35.6812, 139.7671]; zoom = 10; // Tokyo fallback
+  }
+  leafletMap = L.map('leaflet-map', { zoomControl: true, attributionControl: false }).setView(center, zoom);
+  // Detect manual pan so auto-follow doesn't fight the user
+  leafletMap._userPanned = false;
+  leafletMap.on('dragstart', () => { leafletMap._userPanned = true; });
+  // Reset auto-follow when user double-taps/double-clicks
+  leafletMap.on('dblclick', () => { leafletMap._userPanned = false; });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(leafletMap);
+  L.control.attribution({ position: 'bottomright', prefix: false }).addAttribution('© <a href="https://openstreetmap.org">OSM</a>').addTo(leafletMap);
+  if (pts.length > 1) {
+    L.polyline(pts.map(p => [p.lat, p.lng]), { color: '#3b82f660', weight: 4, dashArray: '8,8' }).addTo(leafletMap);
+    const s = pts[0], g = pts[pts.length-1];
+    L.circleMarker([s.lat,s.lng],{radius:7,color:'#eab308',fillColor:'#eab308',fillOpacity:0.3}).addTo(leafletMap).bindTooltip('START',{permanent:true,direction:'right',className:'leaflet-label-start'});
+    L.circleMarker([g.lat,g.lng],{radius:7,color:'#22c55e',fillColor:'#22c55e',fillOpacity:1}).addTo(leafletMap).bindTooltip('GOAL',{permanent:true,direction:'right',className:'leaflet-label-goal'});
+  }
+}
+
+function makePlayerIcon(color, isMe, isOni, name) {
+  const pulse = isMe ? `<div style="position:absolute;inset:-6px;border-radius:50%;border:2px solid ${color};animation:markerPulse 2s infinite;opacity:0.5"></div>` : '';
+  const oni = isOni ? `<div style="position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:12px">👹</div>` : '';
+  return L.divIcon({
+    html: `<div style="position:relative;width:20px;height:20px">${pulse}<div style="width:20px;height:20px;border-radius:50%;background:${color};border:2px solid ${isOni?'#fff':'#0d1117'}">${oni}</div><div style="position:absolute;top:22px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:9px;font-weight:700;color:#fff;text-shadow:0 0 3px #000">${name.slice(0,4)}</div></div>`,
+    iconSize: [20,20], iconAnchor: [10,10], className: ''
+  });
+}
+
+function renderMapTab(game) {
+  if (!leafletMap) initLeafletMap(game);
+  const me = game.players[state.myId]; if (!me) return;
+  const isOni = game.oniTeam === me.team;
+  const colors = { A: '#ef4444', B: '#3b82f6', C: '#22c55e' };
+  const active = new Set();
+
+  // What positions to show on map:
+  // - Oni team always sees ALL positions
+  // - Escape team sees their own team + oni snapshot (15min delayed)
+  Object.values(game.players).forEach(p => {
+    let posData = null;
+    if (isOni) {
+      posData = (game.positions || {})[p.id]; // full real-time
+    } else {
+      if (p.team === me.team) posData = (game.positions || {})[p.id]; // own team real-time
+      else if (p.team === game.oniTeam) posData = (game.oniPositionSnapshot || {})[p.id]; // delayed oni pos
+      // other escape teams: also show real-time
+      else posData = (game.positions || {})[p.id];
+    }
+    if (!posData || !posData.lat || !posData.lng) return;
+    active.add(p.id);
+    const isMe = p.id === state.myId;
+    const isOniP = game.oniTeam === p.team;
+    const icon = makePlayerIcon(colors[p.team]||'#888', isMe, isOniP, p.name);
+    if (leafletMarkers[p.id]) {
+      leafletMarkers[p.id].setLatLng([posData.lat, posData.lng]);
+      leafletMarkers[p.id].setIcon(icon);
+    } else {
+      leafletMarkers[p.id] = L.marker([posData.lat, posData.lng], { icon }).addTo(leafletMap);
+      leafletMarkers[p.id].bindTooltip(p.name + (isOniP?' 👹':''), { direction: 'top', offset: [0,-12] });
+    }
+  });
+  Object.keys(leafletMarkers).forEach(id => { if (!active.has(id)) { leafletMap.removeLayer(leafletMarkers[id]); delete leafletMarkers[id]; } });
+  const myPos = (game.positions||{})[state.myId];
+  if (myPos && myPos.lat) {
+    // Only re-center if this is the first update or the user hasn't manually panned
+    if (!leafletMap._userPanned) leafletMap.setView([myPos.lat, myPos.lng], leafletMap.getZoom());
+  }
+  setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 100);
+  renderPositionLists(game);
+}
+
+function renderPositionLists(game) {
+  const me = game.players[state.myId]; if (!me) return;
+  const isOni = game.oniTeam === me.team;
+  document.getElementById('oni-position-card').style.display = isOni ? 'none' : 'block';
+  document.getElementById('escape-positions-card').style.display = isOni ? 'block' : 'none';
+
+  if (!isOni) {
+    // Show oni snapshot with time since update
+    const oniPlayers = Object.values(game.players).filter(p => game.oniTeam === p.team);
+    const snap = game.oniPositionSnapshot || {};
+    const revealTime = game.oniPosLastReveal || 0;
+    const minsAgo = revealTime ? Math.floor((now() - revealTime) / 60000) : null;
+    document.getElementById('oni-pos-list').innerHTML = oniPlayers.map(p => {
+      const pos = snap[p.id];
+      return `<div class="list-row"><span class="list-label">👹 ${p.name}</span><span class="list-val">${pos ? pos.station : '不明'}</span></div>`;
+    }).join('') + (revealTime ? `<div style="font-size:11px;color:var(--text3);margin-top:4px">最終更新: ${minsAgo}分前</div>` : '');
+
+    // countdown to next update (15min = 900s)
+    const nextUpdate = revealTime + 15*60*1000;
+    const remaining = Math.max(0, nextUpdate - now());
+    const m = Math.floor(remaining/60000), s = Math.floor((remaining%60000)/1000);
+    document.getElementById('pos-update-countdown').textContent = `${m}:${String(s).padStart(2,'0')}`;
+  } else {
+    // Oni sees all escape teams real-time
+    const escapers = Object.values(game.players).filter(p => game.oniTeam !== p.team);
+    document.getElementById('escape-pos-list').innerHTML = escapers.map(p => {
+      const pos = (game.positions||{})[p.id];
+      return `<div class="list-row"><span class="list-label">🏃 ${p.name} <span style="font-size:11px;color:${teamColor(p.team)}">Team ${p.team}</span></span><span class="list-val">${pos ? pos.station : '不明'}</span></div>`;
+    }).join('');
+  }
+}
+
+// ─────────────────────────────────────────────
+// REAL GPS POSITION TRACKING
+// ─────────────────────────────────────────────
+let gpsWatchId = null;
+
+function startGpsTracking() {
+  if (!navigator.geolocation) {
+    showNotif('⚠️ このブラウザはGPSに対応していません', 'red', 5000);
+    return;
+  }
+  if (gpsWatchId !== null) return; // already watching
+
+  gpsWatchId = navigator.geolocation.watchPosition(
+    async (pos) => {
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      const game = state.gameData || loadGame();
+      if (!game || game.phase !== 'playing') return;
+
+      // Reverse geocode to get nearest station/place name
+      let station = '移動中';
+      try {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=16&accept-language=ja`;
+        const res = await fetch(url, { headers: { 'Accept-Language': 'ja' } });
+        const data = await res.json();
+        if (data && data.address) {
+          station = data.address.railway ||
+                    data.address.station ||
+                    data.address.suburb ||
+                    data.address.neighbourhood ||
+                    data.address.city_district ||
+                    data.address.town ||
+                    data.address.city ||
+                    '移動中';
+        }
+      } catch(e) { /* use default */ }
+
+      if (!game.positions) game.positions = {};
+      game.positions[state.myId] = { lat, lng, station, ts: now(), accuracy: pos.coords.accuracy };
+      game.lastUpdate = now();
+      updateOniSnapshot(game);
+      await saveGame(game);
+      state.gameData = game;
+    },
+    (err) => {
+      console.warn('GPS error:', err.code, err.message);
+      if (err.code === 1) showNotif('❌ 位置情報の許可が必要です', 'red', 6000);
+      else if (err.code === 2) showNotif('⚠️ 位置情報を取得できません', 'red', 4000);
+    },
+    { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+  );
+  showNotif('📍 GPS追跡を開始しました', 'green', 3000);
+}
+
+function stopGpsTracking() {
+  if (gpsWatchId !== null) {
+    navigator.geolocation.clearWatch(gpsWatchId);
+    gpsWatchId = null;
+  }
+}
+
+// ─────────────────────────────────────────────
+// SIMULATE MOVEMENT (demo mode only)
+// ─────────────────────────────────────────────
+async function simulateMovement() {
+  const game = state.gameData || loadGame(); if (!game || game.phase !== 'playing') return;
+  const pts = game.routePoints || []; if (!pts.length) return;
+  if (!game.positions) game.positions = {};
+  Object.values(game.players).forEach((p, i) => {
+    const pos = game.positions[p.id] || { ptIdx: i % pts.length };
+    let idx = pos.ptIdx || 0;
+    if (Math.random() > 0.5) idx = Math.min(idx + 1, pts.length - 1);
+    const pt = pts[idx];
+    game.positions[p.id] = { lat: pt.lat + (Math.random()-.5)*.01, lng: pt.lng + (Math.random()-.5)*.01, station: pt.name, ts: now(), ptIdx: idx };
+  });
+  game.lastUpdate = now();
+  updateOniSnapshot(game);
+  await saveGame(game);
+}
+
+// Update oni position snapshot for escape teams every 15 minutes
+async function updateOniSnapshot(game) {
+  if (!game.startedAt) return;
+  const escapeStartMs = timeStrToTodayMs(game.escapeTime);
+  if (now() < escapeStartMs) return; // not yet started escaping
+  const lastReveal = game.oniPosLastReveal || 0;
+  if (now() - lastReveal < 15 * 60 * 1000) return; // not yet 15min
+  // copy oni positions to snapshot
+  game.oniPositionSnapshot = {};
+  Object.values(game.players).filter(p => p.team === game.oniTeam).forEach(p => {
+    if (game.positions[p.id]) game.oniPositionSnapshot[p.id] = { ...game.positions[p.id] };
+  });
+  game.oniPosLastReveal = now();
+}
+
+// ─────────────────────────────────────────────
+// TIME EVENTS (escape start / oni start alerts)
+// ─────────────────────────────────────────────
+function timeStrToTodayMs(timeStr) {
+  if (!timeStr) return 0;
+  const [h, m] = timeStr.split(':').map(Number);
+  const d = new Date(); d.setHours(h, m, 0, 0);
+  return d.getTime();
+}
+
+function checkTimeEvents(game) {
+  const me = game.players[state.myId]; if (!me) return;
+  const isOni = game.oniTeam === me.team;
+  const escapeMs = timeStrToTodayMs(game.escapeTime);
+  const oniMs = timeStrToTodayMs(game.oniTime);
+  const t = now();
+
+  if (!isOni && !state._escapeAlertShown && t >= escapeMs && t < escapeMs + 60000) {
+    state._escapeAlertShown = true;
+    showAlert('🏃', '逃走開始！', '今すぐ逃げろ！移動を開始せよ！', 'blue', 0);
+    try { if (navigator.vibrate) navigator.vibrate([200,100,200,100,200]); } catch(e) {}
+  }
+  if (isOni && !state._oniAlertShown && t >= oniMs && t < oniMs + 60000) {
+    state._oniAlertShown = true;
+    showAlert('👹', '追跡開始！', '鬼の時間だ！逃げチームを追え！', 'red', 0);
+    try { if (navigator.vibrate) navigator.vibrate([500,200,500]); } catch(e) {}
+  }
+}
+
+// ─────────────────────────────────────────────
+// PROXIMITY WARNING
+// ─────────────────────────────────────────────
+function checkProximity(game) {
+  const me = game.players[state.myId]; if (!me || game.oniTeam === me.team) return;
+  const oniPlayers = Object.values(game.players).filter(p => game.oniTeam === p.team);
+  const myPos = (game.positions||{})[state.myId]; if (!myPos) return;
+  let warned = false;
+  oniPlayers.forEach(op => {
+    const oPos = (game.positions||{})[op.id]; if (!oPos) return;
+    if (haversine(myPos.lat, myPos.lng, oPos.lat, oPos.lng) < 1) warned = true;
+  });
+  const badge = document.getElementById('map-warn-badge');
+  if (warned) {
+    badge.style.display = 'block';
+    if (!state._warnShown) {
+      state._warnShown = true;
+      showAlert('⚠️', 'WARNING!', '鬼が1km以内に接近しています！', 'yellow', 0);
+      try { if (navigator.vibrate) navigator.vibrate([300,200,300]); } catch(e) {}
+      setTimeout(() => state._warnShown = false, 60000);
+    }
+  } else {
+    badge.style.display = 'none';
+  }
+}
+function haversine(lat1,lng1,lat2,lng2){const R=6371;const dLat=(lat2-lat1)*Math.PI/180;const dLng=(lng2-lng1)*Math.PI/180;const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
+
+// ─────────────────────────────────────────────
+// MISSION ISSUANCE (designated missions)
+// ─────────────────────────────────────────────
+async function checkMissionIssuance(game) {
+  if (game.phase !== 'playing') return;
+  const escapeMs = timeStrToTodayMs(game.escapeTime);
+  if (now() < escapeMs) return;
+  const elapsed = now() - escapeMs; // ms since escape started
+  const intervalMs = (game.missionInterval || 30) * 60 * 1000;
+  const issuedCount = (game.issuedMissions || []).length;
+  const expectedCount = Math.floor(elapsed / intervalMs); // how many should have been issued
+
+  if (expectedCount <= issuedCount) return; // nothing new to issue
+  if (!state.isHost) return; // only host issues missions to avoid duplicate writes
+
+  const pool = game.designatedPool || [];
+  const usedTitles = (game.issuedMissions || []).map(m => m.title);
+  const available = pool.filter(t => !usedTitles.includes(t));
+  if (!available.length) return;
+
+  const title = available[Math.floor(Math.random() * available.length)];
+  const limitMs = (game.missionLimit || 45) * 60 * 1000;
+  const mission = {
+    id: 'dm_' + genId(), title, icon: '🎯',
+    issuedAt: now(), expiresAt: now() + limitMs,
+    status: 'pending', approvals: {}, missionChats: []
+  };
+  if (!game.issuedMissions) game.issuedMissions = [];
+  game.issuedMissions.push(mission);
+  game.activeMission = mission;
+  game.lastUpdate = now();
+  await saveGame(game);
+  state.gameData = game;
+
+  // Show big alert to everyone
+  showAlert('🎯', '指定ミッション発令！', title, 'yellow', 0);
+  showNotif(`🎯 指定ミッション: ${title}`, '', 8000);
+}
+
+// ─────────────────────────────────────────────
+// CHECKPOINT WINDOW CHECK
+// ─────────────────────────────────────────────
+async function checkCheckpointWindows(game) {
+  if (!state.isHost) return; // only host updates
+  let changed = false;
+  const cps = game.checkpoints || [];
+  cps.forEach(cp => {
+    const startMs = timeStrToTodayMs(cp.startTime);
+    const endMs = timeStrToTodayMs(cp.endTime);
+    const t = now();
+    if (cp.status === 'pending' && t >= startMs && t < endMs) { cp.status = 'open'; changed = true; }
+    if (cp.status === 'open' && t >= endMs) { cp.status = 'closed'; changed = true; }
+  });
+  if (changed) {
+    game.lastUpdate = now();
+    await saveGame(game);
+    state.gameData = game;
+  }
+}
+
+// ─────────────────────────────────────────────
+// MISSIONS RENDER
+// ─────────────────────────────────────────────
+function renderMissions(game) {
+  // Designated mission
+  const activeMissionDiv = document.getElementById('active-mission-display');
+  if (game.activeMission) {
+    const m = game.activeMission;
+    const remaining = m.expiresAt - now();
+    const expired = remaining <= 0;
+    const mins = Math.max(0, Math.floor(remaining / 60000));
+    const secs = Math.max(0, Math.floor((remaining % 60000) / 1000));
+
+    const graceEnd = m.expiresAt + GRACE_MS;
+    const inGraceM = expired && now() <= graceEnd;
+    const fullyExpired = now() > graceEnd;
+    if (expired && m.status !== 'done' && fullyExpired) {
+      // 猶予期間も終了：灰色で残す
+      activeMissionDiv.innerHTML = `<div class="mission-item" style="opacity:0.5;pointer-events:none">
+        <div class="mission-icon" style="background:#111;filter:grayscale(1)">${m.icon}</div>
+        <div style="flex:1">
+          <div class="mission-title" style="color:var(--text3)">${m.title}</div>
+          <div style="display:flex;gap:6px;align-items:center;margin-top:4px">
+            <span class="status-badge status-expired">⏱ 時間切れ</span>
+            <span class="status-badge" style="background:#1a1a1a;color:var(--text3);border:1px solid #333">未達成</span>
+          </div>
+        </div>
+      </div>`;
+    } else if (expired && m.status !== 'done' && inGraceM) {
+      // 猶予期間中：タップ可能、保留中表示
+      const graceRemain = Math.ceil((graceEnd - now()) / 60000);
+      activeMissionDiv.innerHTML = `<div class="mission-item" style="background:rgba(255,180,0,0.1);border-color:rgba(255,180,0,0.3)" onclick="openMissionChat('designated','${m.id}','${escHtml(m.title)}','${escHtml(m.title)}')">
+        <div class="mission-icon" style="background:rgba(255,180,0,0.1)">${m.icon}</div>
+        <div style="flex:1">
+          <div class="mission-title">${m.title}</div>
+          <div style="display:flex;gap:6px;align-items:center;margin-top:4px">
+            <span class="status-badge status-waiting">⏳ 保留中</span>
+            <span style="font-size:11px;color:var(--text2)">Approve猶予 残${graceRemain}分</span>
+          </div>
+        </div>
+      </div>`;
+    } else if (m.status === 'done') {
+      activeMissionDiv.innerHTML = `<div class="mission-item" style="background:var(--green-bg);border-color:var(--green2);opacity:0.75;cursor:default" onclick="openMissionChat('designated','${m.id}','${escHtml(m.title)}','${escHtml(m.title)}')">
+        <div class="mission-icon" style="background:var(--green-bg)">${m.icon}</div>
+        <div style="flex:1">
+          <div class="mission-title">${m.title}</div>
+          <div style="display:flex;gap:6px;align-items:center;margin-top:4px">
+            <span class="status-badge status-done">✅ 達成済み</span>
+            ${m.doneTeams && m.doneTeams.length ? `<span style="font-size:11px;color:var(--green)">Team ${m.doneTeams.join('・')}</span>` : ''}
+          </div>
+        </div>
+      </div>`;
+    } else {
+      activeMissionDiv.innerHTML = `<div class="mission-item" style="background:var(--yellow-bg);border-color:var(--yellow2)" onclick="openMissionChat('designated','${m.id}','${escHtml(m.title)}','${escHtml(m.title)}')">
+        <div class="mission-icon" style="background:var(--yellow-bg)">${m.icon}</div>
+        <div style="flex:1">
+          <div class="mission-title">${m.title}</div>
+          <div style="display:flex;gap:6px;align-items:center;margin-top:4px">
+            <span class="status-badge ${getStatusClass(m.status)}">${getStatusText(m.status)}</span>
+            <span style="font-size:11px;color:var(--yellow)">⏱ ${mins}:${String(secs).padStart(2,'0')}</span>
+          </div>
+        </div>
+      </div>`;
+    }
+  } else {
+    activeMissionDiv.innerHTML = '<div style="color:var(--text3);font-size:13px;padding:8px 0">ミッションはありません</div>';
+  }
+
+  // Standing missions
+  const smDiv = document.getElementById('standing-missions-display'); smDiv.innerHTML = '';
+  (game.standingMissions || []).forEach(m => {
+    const approveCount7 = Object.values(m.approvals || {}).filter(v => v).length;
+    const needed7 = 2;
+    const div = document.createElement('div'); div.className = 'mission-item';
+    if (m.status === 'expired') {
+      div.style.cssText = 'opacity:0.45;pointer-events:none';
+      div.innerHTML = `<div class="mission-icon" style="background:#111;filter:grayscale(1)">${m.icon}</div><div style="flex:1"><div class="mission-title" style="color:var(--text3)">${m.title}</div><div style="display:flex;gap:6px;margin-top:4px;align-items:center"><span class="status-badge status-expired">⏱ 時間切れ</span><span class="status-badge" style="background:#1a1a1a;color:var(--text3);border:1px solid #333">未達成</span></div></div>`;
+    } else if (m.status === 'done') {
+      div.style.cssText = 'background:var(--green-bg);border-color:var(--green2)';
+      div.innerHTML = `<div class="mission-icon" style="background:var(--green-bg)">${m.icon}</div><div style="flex:1"><div class="mission-title">${m.title}</div><div style="display:flex;gap:6px;margin-top:4px;align-items:center"><span class="status-badge status-done">✅ 達成済み</span>${m.doneTeams && m.doneTeams.length ? `<span style="font-size:11px;color:var(--green)">Team ${m.doneTeams.join('・')}</span>` : ''}</div></div>`;
+      div.onclick = () => openMissionChat('standing', m.id, m.title, m.title);
+    } else {
+      div.innerHTML = `<div class="mission-icon" style="background:#1a1a2e">${m.icon}</div><div style="flex:1"><div class="mission-title">${m.title}</div><div style="display:flex;gap:6px;margin-top:4px;align-items:center"><span class="status-badge ${getStatusClass(m.status)}">${getStatusText(m.status)}</span>${m.status==='waiting'?`<span style="font-size:11px;color:var(--text2)">👍 ${approveCount7}/${needed7}</span>`:''}</div></div>`;
+      div.onclick = () => openMissionChat('standing', m.id, m.title, m.title);
+    }
+    smDiv.appendChild(div);
+  });
+
+  // Checkpoints
+  const cpDiv = document.getElementById('checkpoint-display'); cpDiv.innerHTML = '';
+  (game.checkpoints || []).forEach(cp => {
+    const isClosed = cp.status === 'closed';
+    const isOpen = cp.status === 'open';
+    const isPending = cp.status === 'pending';
+    const div = document.createElement('div');
+    div.className = 'cp-card ' + (isOpen ? 'cp-active' : '') + (isClosed ? ' cp-closed' : '');
+    const approveCount = Object.values(cp.approvals || {}).filter(v => v).length;
+    const needed = 2;
+    div.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="font-size:14px;font-weight:600">📍 ${cp.name}</div>
+      <span class="status-badge ${isOpen?'status-done':isClosed?'status-expired':'status-pending'}">${isOpen?'🟢 受付中':isClosed?'閉鎖':'待機中'}</span>
+    </div>
+    <div class="cp-time">${cp.startTime} 〜 ${cp.endTime}</div>
+    ${isOpen ? `<div style="font-size:11px;color:var(--text2);margin-top:4px">👍 ${approveCount}/${needed} Approve</div>` : ''}`;
+    if (isOpen || cp.status === 'done') div.onclick = () => openMissionChat('checkpoint', cp.id, cp.name, `📍 ${cp.name} (${cp.startTime}〜${cp.endTime})`);
+    cpDiv.appendChild(div);
+  });
+}
+
+function escHtml(s) { return String(s).replace(/'/g,"&#39;").replace(/"/g,'&quot;'); }
+function getStatusClass(s){return{pending:'status-pending',waiting:'status-waiting',done:'status-done',expired:'status-expired'}[s]||'status-pending';}
+function getStatusText(s){return{pending:'未達成',waiting:'承認待ち',done:'✅ 達成済み',expired:'時間切れ'}[s]||'未達成';}
+
+// ─────────────────────────────────────────────
+// MISSION CHAT
+// ─────────────────────────────────────────────
+let currentMissionType = null;
+let currentMissionId = null;
+
+function openMissionChat(type, id, title, desc) {
+  currentMissionType = type;
+  currentMissionId = id;
+  state.currentMissionId = id;
+  state.currentMissionType = type;
+
+  document.getElementById('mc-title').textContent = title;
+  document.getElementById('mc-desc').textContent = desc;
+  showScreen('screen-mission-chat');
+  renderMCChat(id);
+  renderMCApprove(id);
+  updateMCTimerDisplay();
+}
+
+function updateMCTimerDisplay() {
+  const game = state.gameData || loadGame(); if (!game) return;
+  const timerEl = document.getElementById('mc-timer');
+  if (currentMissionType === 'designated' && game.activeMission && game.activeMission.id === currentMissionId) {
+    const remaining = game.activeMission.expiresAt - now();
+    if (remaining > 0) {
+      const m = Math.floor(remaining/60000), s = Math.floor((remaining%60000)/1000);
+      timerEl.textContent = `⏱ 残り ${m}:${String(s).padStart(2,'0')}`;
+      timerEl.style.display = 'block';
+    } else {
+      timerEl.textContent = '⏱ 時間切れ'; timerEl.style.display = 'block';
+    }
+  } else if (currentMissionType === 'checkpoint') {
+    const cp = (game.checkpoints||[]).find(c => c.id === currentMissionId);
+    if (cp) {
+      const endMs = timeStrToTodayMs(cp.endTime);
+      const remaining = endMs - now();
+      if (cp.status === 'open' && remaining > 0) {
+        const m = Math.floor(remaining/60000), s = Math.floor((remaining%60000)/1000);
+        timerEl.textContent = `⏱ 受付終了まで ${m}:${String(s).padStart(2,'0')}`;
+        timerEl.style.display = 'block';
+      } else if (cp.status === 'closed') {
+        timerEl.textContent = '受付終了'; timerEl.style.display = 'block';
+      } else {
+        timerEl.textContent = `受付開始: ${cp.startTime}`; timerEl.style.display = 'block';
+      }
+    }
+  } else {
+    timerEl.style.display = 'none';
+  }
+}
+
+function isMissionChatOpen() {
+  // テキストチャットは猶予期間中もOK、写真はisPhotoUploadAllowed()で別管理
+  const game = state.gameData || loadGame(); if (!game) return false;
+  if (currentMissionType === 'designated') {
+    const m = game.activeMission;
+    if (!m || m.id !== currentMissionId) return false;
+    // 猶予期間内もチャット可能
+    return (now() <= m.expiresAt + GRACE_MS) && m.status !== 'done';
+  }
+  if (currentMissionType === 'standing') {
+    const m = (game.standingMissions||[]).find(m => m.id === currentMissionId);
+    return m && m.status !== 'expired';
+  }
+  if (currentMissionType === 'checkpoint') {
+    const cp = (game.checkpoints||[]).find(c => c.id === currentMissionId);
+    if (!cp) return false;
+    const endMs = timeStrToTodayMs(cp.endTime);
+    return now() <= endMs + GRACE_MS;
+  }
+  return true;
+}
+
+function closeMissionChat() {
+  showScreen('screen-game');
+  switchTab(state.currentTab);
+  currentMissionId = null; currentMissionType = null;
+  state.currentMissionId = null;
+}
+
+function getMCChats(missionId) {
+  const game = state.gameData || loadGame(); if (!game) return [];
+  return ((game.missionChats || {})[missionId]) || [];
+}
+
+function renderMCChat(missionId) {
+  const msgs = getMCChats(missionId);
+  const area = document.getElementById('mc-chat-area'); area.innerHTML = '';
+  msgs.forEach(msg => {
+    const isMe = msg.authorId === state.myId;
+    const div = document.createElement('div');
+    div.style.cssText = 'display:flex;flex-direction:column;margin-bottom:4px;align-items:' + (isMe?'flex-end':'flex-start');
+    if (!isMe) div.innerHTML += `<div class="msg-name">${msg.authorName}</div>`;
+    if (msg.photo) {
+      div.innerHTML += `<img src="${msg.photo}" class="photo-msg" alt="証拠写真"/>`;
+      // Add approve button on photo
+      if (!isMe) {
+        const game4 = state.gameData || loadGame();
+        const approvals4 = getMissionApprovals(missionId, game4);
+        const myApproval4 = approvals4[state.myId];
+        const subInfoC = (game4.photoSubmitters || {})[missionId];
+        const subIdC = subInfoC ? (subInfoC.playerId || subInfoC) : null;
+        const subTeamC = subInfoC ? (subInfoC.team || (game4.players[subIdC] ? game4.players[subIdC].team : null)) : null;
+        const meC = game4.players[state.myId];
+        const myTeamC = meC ? meC.team : null;
+        const isSameTeamC = subTeamC && myTeamC && subTeamC === myTeamC;
+        const approveOK = isApproveAllowed() && !isSameTeamC;
+        if (approveOK) {
+          div.innerHTML += `<button class="approve-btn ${myApproval4?'approved':''}" onclick="doApprove('${missionId}')">${myApproval4?'👍 承認済み':'👍 Approve'}</button>`;
+        } else if (isSameTeamC) {
+          div.innerHTML += `<span style="font-size:11px;color:var(--text3);margin-top:2px">🚫 同チーム</span>`;
+        } else {
+          div.innerHTML += `<span style="font-size:11px;color:var(--text3);margin-top:2px">⏰ Approve期間外</span>`;
+        }
+      } else {
+        div.innerHTML += `<span style="font-size:11px;color:var(--text3);margin-top:2px">自分の投稿</span>`;
+      }
+      }
+    } else {
+      div.innerHTML += `<div class="msg-bubble ${isMe?'msg-mine':'msg-other'}">${msg.text}<div class="msg-time">${new Date(msg.ts).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})}</div></div>`;
+    }
+    area.appendChild(div);
+  });
+  area.scrollTop = area.scrollHeight;
+  // Show/hide input area
+  const inputArea = document.getElementById('mc-input-area');
+  inputArea.style.display = isMissionChatOpen() ? 'flex' : 'none';
+}
+
+// ─────────────────────────────────────────────
+// MISSION TIMING HELPERS
+// ─────────────────────────────────────────────
+const GRACE_MS = 15 * 60 * 1000; // 15分猶予
+
+function getMissionExpiry() {
+  // Returns {expiresAt, gracePeriodEnd} for current mission chat
+  const game = state.gameData || loadGame(); if (!game) return null;
+  if (currentMissionType === 'designated') {
+    const m = game.activeMission;
+    if (m && m.id === currentMissionId) return { expiresAt: m.expiresAt, gracePeriodEnd: m.expiresAt + GRACE_MS };
+  }
+  if (currentMissionType === 'standing') {
+    // Standing missions don't have a timer — always open unless expired/done
+    return null;
+  }
+  if (currentMissionType === 'checkpoint') {
+    const cp = (game.checkpoints||[]).find(c => c.id === currentMissionId);
+    if (cp) {
+      const endMs = timeStrToTodayMs(cp.endTime);
+      return { expiresAt: endMs, gracePeriodEnd: endMs + GRACE_MS };
+    }
+  }
+  return null;
+}
+
+function isMissionExpired() {
+  const expiry = getMissionExpiry(); if (!expiry) return false;
+  return now() > expiry.expiresAt;
+}
+
+function isInGracePeriod() {
+  const expiry = getMissionExpiry(); if (!expiry) return false;
+  const t = now();
+  return t > expiry.expiresAt && t <= expiry.gracePeriodEnd;
+}
+
+// 写真投稿可能か（期限内のみ）
+function isPhotoUploadAllowed() {
+  const game = state.gameData || loadGame(); if (!game) return false;
+  if (currentMissionType === 'designated') {
+    const m = game.activeMission;
+    if (!m || m.id !== currentMissionId) return false;
+    return now() <= m.expiresAt && m.status !== 'done';
+  }
+  if (currentMissionType === 'standing') {
+    const m = (game.standingMissions||[]).find(m => m.id === currentMissionId);
+    return m && m.status !== 'expired' && m.status !== 'done';
+  }
+  if (currentMissionType === 'checkpoint') {
+    const cp = (game.checkpoints||[]).find(c => c.id === currentMissionId);
+    if (!cp) return false;
+    const endMs = timeStrToTodayMs(cp.endTime);
+    return cp.status === 'open' && now() <= endMs;
+  }
+  return false;
+}
+
+// Approve可能か（期限内 or 猶予期間内、かつ写真あり）
+function isApproveAllowed() {
+  const game = state.gameData || loadGame(); if (!game) return false;
+  const hasPhoto = !!(game.photoSubmitters || {})[currentMissionId];
+  if (!hasPhoto) return false;
+  if (currentMissionType === 'standing') {
+    const m = (game.standingMissions||[]).find(m => m.id === currentMissionId);
+    return m && m.status !== 'expired';
+  }
+  const expiry = getMissionExpiry();
+  if (!expiry) return true; // no timer = always OK
+  return now() <= expiry.gracePeriodEnd;
+}
+
+function getMissionApprovals(missionId, game) {
+  return ((game.approvals || {})[missionId]) || {};
+}
+
+async function doApprove(missionId) {
+  const game = state.gameData || loadGame(); if (!game) return;
+  // 猶予期間チェック（期限後15分以内のみApprove可）
+  if (!isApproveAllowed()) { showNotif('❌ Approve期間が終了しています', 'red', 4000); return; }
+  const me = game.players[state.myId];
+  const subInfo = (game.photoSubmitters || {})[missionId];
+  if (subInfo) {
+    const subId = subInfo.playerId || subInfo;
+    const subTeam = subInfo.team || (game.players[subId] ? game.players[subId].team : null);
+    if (subId === state.myId) { showNotif('❌ 自分が投稿した写真にはApproveできません', 'red', 4000); return; }
+    if (subTeam && me && me.team === subTeam) { showNotif('❌ 同じチームの写真にはApproveできません', 'red', 4000); return; }
+  }
+  if (!game.approvals) game.approvals = {};
+  if (!game.approvals[missionId]) game.approvals[missionId] = {};
+  game.approvals[missionId][state.myId] = true;
+
+  const subInfo2 = (game.photoSubmitters || {})[missionId];
+  const submitterTeam = subInfo2 ? (subInfo2.team || null) : null;
+  const needed = 2; // 一律2
+  const approveCount = Object.values(game.approvals[missionId]).filter(v => v).length;
+  const achieved = approveCount >= needed;
+
+  if (currentMissionType === 'standing') {
+    const mi = (game.standingMissions||[]).findIndex(m => m.id === missionId);
+    if (mi >= 0) {
+      game.standingMissions[mi].approvals = game.approvals[missionId];
+      game.standingMissions[mi].status = achieved ? 'done' : 'waiting';
+      if (achieved && submitterTeam) {
+        if (!game.standingMissions[mi].doneTeams) game.standingMissions[mi].doneTeams = [];
+        if (!game.standingMissions[mi].doneTeams.includes(submitterTeam)) game.standingMissions[mi].doneTeams.push(submitterTeam);
+      }
+    }
+  } else if (currentMissionType === 'designated') {
+    if (game.activeMission && game.activeMission.id === missionId) {
+      game.activeMission.approvals = game.approvals[missionId];
+      game.activeMission.status = achieved ? 'done' : 'waiting';
+      if (achieved && submitterTeam) {
+        if (!game.activeMission.doneTeams) game.activeMission.doneTeams = [];
+        if (!game.activeMission.doneTeams.includes(submitterTeam)) game.activeMission.doneTeams.push(submitterTeam);
+      }
+      const im = (game.issuedMissions||[]).findIndex(m => m.id === missionId);
+      if (im >= 0) {
+        game.issuedMissions[im].approvals = game.approvals[missionId];
+        game.issuedMissions[im].status = achieved ? 'done' : 'waiting';
+        if (achieved) game.issuedMissions[im].doneTeams = game.activeMission.doneTeams;
+      }
+    }
+  } else if (currentMissionType === 'checkpoint') {
+    const ci = (game.checkpoints||[]).findIndex(c => c.id === missionId);
+    if (ci >= 0) {
+      game.checkpoints[ci].approvals = game.approvals[missionId];
+      if (achieved) {
+        game.checkpoints[ci].status = 'done';
+        if (submitterTeam) {
+          if (!game.checkpoints[ci].doneTeams) game.checkpoints[ci].doneTeams = [];
+          if (!game.checkpoints[ci].doneTeams.includes(submitterTeam)) game.checkpoints[ci].doneTeams.push(submitterTeam);
+        }
+      }
+    }
+  }
+
+  if (achieved) {
+    showAlert('✅', 'ミッション達成！', currentMissionType === 'checkpoint' ? 'チェックポイント到着確認！' : game.activeMission?.title || '', 'green', 0);
+    showNotif('🎉 ミッション達成！', 'green');
+  } else {
+    showNotif('👍 Approveしました！', 'green', 2000);
+  }
+
+  game.lastUpdate = now();
+  await saveGame(game);
+  state.gameData = game;
+  renderMCApprove(missionId);
+  renderMCChat(missionId);
+}
+
+
+async function sendMCMsg() {
+  if (!isMissionChatOpen()) { showNotif('❌ このミッションは受付終了です', 'red'); return; }
+  const inp = document.getElementById('mc-msg-inp'); const text = inp.value.trim();
+  if (!text || !currentMissionId) return;
+  await postMCMessage(currentMissionId, { text, photo: null });
+  inp.value = '';
+}
+
+async function handleMCPhoto(event) {
+  if (!isPhotoUploadAllowed()) { showNotif('❌ ミッション期限が過ぎているため写真を投稿できません', 'red'); return; }
+  const file = event.target.files[0]; if (!file || !currentMissionId) return;
+  const reader = new FileReader();
+  reader.onload = async e => {
+    await postMCMessage(currentMissionId, { text: '📷 証拠写真を投稿しました', photo: e.target.result, isPhoto: true });
+    // Update status to waiting
+    const game = state.gameData || loadGame(); if (!game) return;
+    if (currentMissionType === 'standing') {
+      const mi = (game.standingMissions||[]).findIndex(m => m.id === currentMissionId);
+      if (mi >= 0 && game.standingMissions[mi].status === 'pending') game.standingMissions[mi].status = 'waiting';
+    } else if (currentMissionType === 'designated' && game.activeMission && game.activeMission.id === currentMissionId) {
+      if (game.activeMission.status === 'pending') game.activeMission.status = 'waiting';
+    }
+    game.lastUpdate = now(); await saveGame(game);
+    showNotif('📷 写真を投稿！他のプレイヤーにApproveをお願いしよう', 'green');
+  };
+  reader.readAsDataURL(file);
+  event.target.value = '';
+}
+
+async function postMCMessage(missionId, msgData) {
+  const game = state.gameData || loadGame(); if (!game) return;
+  if (!game.missionChats) game.missionChats = {};
+  if (!game.missionChats[missionId]) game.missionChats[missionId] = [];
+  const me = game.players[state.myId];
+  const entry = { id: genId(), authorId: state.myId, authorName: me ? me.name : '?', ...msgData, ts: now() };
+  // 写真投稿の場合、投稿者IDとチームを記録（同チームApprove防止）
+  if (msgData.isPhoto) {
+    if (!game.photoSubmitters) game.photoSubmitters = {};
+    const me2 = game.players[state.myId];
+    game.photoSubmitters[missionId] = { playerId: state.myId, team: me2 ? me2.team : null };
+  }
+  game.missionChats[missionId].push(entry);
+  game.lastUpdate = now();
+  await saveGame(game);
+  state.gameData = game;
+  if (!fbDb) renderMCChat(missionId);
+}
+
+// ─────────────────────────────────────────────
+// ONI CHANGE (server-managed)
+// ─────────────────────────────────────────────
+function openOniModal() {
+  const game = state.gameData || loadGame(); if (!game) return;
+  const me = game.players[state.myId];
+  if (!me || game.oniTeam !== me.team) { showNotif('❌ 鬼チームのみ変更できます', 'red'); return; }
+  const btnsDiv = document.getElementById('oni-modal-team-btns'); btnsDiv.innerHTML = '';
+  // Only the current oni team members see the button, target teams are the other 2
+  const otherTeams = ['A','B','C'].filter(t => t !== game.oniTeam);
+  otherTeams.forEach(t => {
+    const teamPlayers = Object.values(game.players).filter(p => p.team === t).map(p => p.name).join('、');
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-red';
+    btn.textContent = `Team ${t}（${teamPlayers}）を鬼にする`;
+    btn.onclick = () => confirmOniChange(t);
+    btnsDiv.appendChild(btn);
+  });
+  document.getElementById('oni-modal').style.display = 'flex';
+}
+function closeOniModal() { document.getElementById('oni-modal').style.display = 'none'; }
+
+async function confirmOniChange(newTeam) {
+  closeOniModal();
+  const game = state.gameData || loadGame(); if (!game) return;
+  const me = game.players[state.myId];
+  if (!me || game.oniTeam !== me.team) { showNotif('❌ 鬼チームのみ変更できます', 'red'); return; }
+
+  const oldTeam = game.oniTeam;
+  game.oniTeam = newTeam;
+  const sysMsg = { id: genId(), type: 'system', text: `👹 鬼がTeam ${oldTeam}からTeam ${newTeam}に変わりました！全員に通知`, ts: now() };
+  if (!game.chat) game.chat = [];
+  game.chat.push(sysMsg);
+  game.lastUpdate = now();
+  await saveGame(game);
+  state.gameData = game;
+
+  updateGameUI(game);
+  showAlert('👹', `Team ${newTeam}が鬼に！`, `Team ${oldTeam}から交代しました`, 'red', 0);
+  showNotif(`👹 Team ${newTeam}が新しい鬼チームになりました！`, 'red', 6000);
+}
+
+// ─────────────────────────────────────────────
+// CHAT
+// ─────────────────────────────────────────────
+function renderMainChat(game) {
+  const area = document.getElementById('main-chat-area'); const msgs = game.chat || []; area.innerHTML = '';
+  msgs.forEach(msg => {
+    if (msg.type === 'system') { area.innerHTML += `<div style="text-align:center;font-size:12px;color:var(--text3);padding:6px 0;background:var(--bg4);border-radius:6px;margin:4px 0">${msg.text}</div>`; return; }
+    const isMe = msg.authorId === state.myId;
+    const div = document.createElement('div'); div.style.cssText = 'display:flex;flex-direction:column;align-items:' + (isMe?'flex-end':'flex-start');
+    if (!isMe) div.innerHTML += `<div class="msg-name">${msg.authorName}</div>`;
+    div.innerHTML += `<div class="msg-bubble ${isMe?'msg-mine':'msg-other'}">${msg.text}<div class="msg-time">${new Date(msg.ts).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})}</div></div>`;
+    area.appendChild(div);
+  });
+  area.scrollTop = area.scrollHeight;
+}
+
+async function sendMainChat() {
+  const inp = document.getElementById('main-chat-inp'); const text = inp.value.trim(); if (!text) return;
+  const game = state.gameData || loadGame(); if (!game) return;
+  const me = game.players[state.myId];
+  if (!game.chat) game.chat = [];
+  game.chat.push({ id: genId(), authorId: state.myId, authorName: me ? me.name : '?', text, ts: now() });
+  game.lastUpdate = now(); inp.value = '';
+  await saveGame(game);
+  if (!fbDb) renderMainChat(game);
+}
+
+// ─────────────────────────────────────────────
+// STATUS TAB
+// ─────────────────────────────────────────────
+function renderStatusTab(game) {
+  const info = document.getElementById('game-status-info');
+  const elapsed = game.startedAt ? Math.floor((now()-game.startedAt)/1000) : 0;
+  const mins = Math.floor(elapsed/60), secs = elapsed%60;
+  info.innerHTML = `<div class="list-row"><span class="list-label">フェーズ</span><span class="list-val" style="color:var(--green)">🟢 進行中</span></div>
+    <div class="list-row"><span class="list-label">経過時間</span><span class="list-val">${mins}:${String(secs).padStart(2,'0')}</span></div>
+    <div class="list-row"><span class="list-label">現在の鬼</span><span class="list-val" style="color:var(--red)">👹 Team ${game.oniTeam}</span></div>
+    <div class="list-row"><span class="list-label">ルート</span><span class="list-val">${game.start}→${game.goal}</span></div>
+    <div class="list-row"><span class="list-label">逃げ開始</span><span class="list-val">${game.escapeTime}</span></div>
+    <div class="list-row"><span class="list-label">鬼開始</span><span class="list-val">${game.oniTime}</span></div>`;
+
+  const allDiv = document.getElementById('all-players-status'); allDiv.innerHTML = '';
+  Object.values(game.players).forEach(p => {
+    const pos = (game.positions||{})[p.id];
+    const isOni = game.oniTeam === p.team;
+    const row = document.createElement('div'); row.className = 'player-row';
+    row.innerHTML = `<div class="player-avatar" style="background:${teamBg(p.team)};color:${teamColor(p.team)}">${p.name[0]}</div><div style="flex:1"><div class="player-name">${p.name}${isOni?' 👹':''}</div><div style="font-size:12px;color:var(--text3)">${pos?pos.station:'位置不明'}</div></div><span class="topbar-badge" style="background:${teamBg(p.team)};color:${teamColor(p.team)};border:1px solid ${teamColor(p.team)}">Team ${p.team}</span>`;
+    allDiv.appendChild(row);
+  });
+
+  const done = (game.standingMissions||[]).filter(m=>m.status==='done').length;
+  const total = (game.standingMissions||[]).length;
+  const designatedDone = (game.issuedMissions||[]).filter(m=>m.status==='done').length;
+  const cpDone = (game.checkpoints||[]).filter(c=>c.status==='done').length;
+  document.getElementById('mission-score-board').innerHTML = `
+    <div class="list-row"><span class="list-label">常設ミッション</span><span class="list-val">${done} / ${total}</span></div>
+    <div class="list-row"><span class="list-label">指定ミッション</span><span class="list-val">${designatedDone} / ${(game.issuedMissions||[]).length}</span></div>
+    <div class="list-row"><span class="list-label">チェックポイント</span><span class="list-val">${cpDone} / ${(game.checkpoints||[]).length}</span></div>
+    <div class="progress-bar" style="margin-top:12px"><div class="progress-fill" style="width:${Math.round(done/Math.max(1,total)*100)}%;background:var(--green2)"></div></div>`;
+}
+
+// ─────────────────────────────────────────────
+// TAB SWITCH
+// ─────────────────────────────────────────────
+function switchTab(tab) {
+  state.currentTab = tab;
+  ['map','mission','chat','status'].forEach(t => {
+    const btn = document.getElementById('tab-' + t);
+    const content = document.getElementById('tab-content-' + t);
+    if (btn) btn.className = 'tab-btn' + (t===tab?' active':'');
+    if (content) {
+      if (t === tab) { content.style.display = t==='chat' ? 'flex' : (t==='map'?'block':'block'); }
+      else { content.style.display = 'none'; }
+    }
+  });
+  const game = state.gameData || loadGame(); if (!game) return;
+  if (tab==='map') { renderMapTab(game); setTimeout(()=>{if(leafletMap)leafletMap.invalidateSize();},150); }
+  else if (tab==='mission') renderMissions(game);
+  else if (tab==='chat') { renderMainChat(game); setTimeout(()=>{const a=document.getElementById('main-chat-area');if(a)a.scrollTop=a.scrollHeight;},100); }
+  else if (tab==='status') renderStatusTab(game);
+}
+
+// ─────────────────────────────────────────────
+// DEMO MODE
+// ─────────────────────────────────────────────
+function showDemoMode() {
+  const code = genCode();
+  const names = [['ホスト太郎','A'],['Alice','A'],['Bob','B'],['Charlie','B'],['Dave','C'],['Eve','C']];
+  const players = {};
+  names.forEach(([name,team],i)=>{const id='demo_'+i;players[id]={id,name,team,isHost:i===0,online:true,lastSeen:now()};});
+  const route = generateRoute('名古屋駅','吉野駅');
+  const positions = {};
+  Object.values(players).forEach((p,i)=>{const pt=route[Math.min(i*2,route.length-1)];positions[p.id]={lat:pt.lat,lng:pt.lng,station:pt.name,ts:now(),ptIdx:Math.min(i*2,route.length-1)};});
+
+  const desig = DEFAULT_DESIGNATED;
+  const standing10 = [...DEFAULT_STANDING].sort(()=>Math.random()-.5).slice(0,10).map((title,i)=>({id:'sm'+i,title,icon:'📋',status:'pending',approvals:{},missionChats:[]}));
+  const checkpoints = [{id:'cp0',name:'津駅',startTime:'11:00',endTime:'12:00',status:'open',approvals:{},missionChats:[]},{id:'cp1',name:'奈良駅',startTime:'12:30',endTime:'13:30',status:'pending',approvals:{},missionChats:[]}];
+  const now_ = now();
+  const game = {
+    code, hostId:'demo_0',
+    start:'名古屋駅', goal:'吉野駅（奈良）',
+    escapeTime:'10:00', oniTime:'10:15',
+    missionInterval:30, missionLimit:45,
+    designatedPool: desig,
+    standingMissions: standing10,
+    checkpoints,
+    activeMission: {id:'dm_demo1',title:desig[0],icon:'🎯',issuedAt:now_-10*60000,expiresAt:now_+35*60000,status:'pending',approvals:{},missionChats:[]},
+    issuedMissions:[{id:'dm_demo1',title:desig[0],icon:'🎯',issuedAt:now_-10*60000,expiresAt:now_+35*60000,status:'pending',approvals:{},missionChats:[]}],
+    phase:'playing', oniTeam:'A',
+    teams:{A:['demo_0','demo_1'],B:['demo_2','demo_3'],C:['demo_4','demo_5']},
+    players, positions,
+    oniPositionSnapshot:{},
+    oniPosLastReveal: now_ - 5*60000,
+    chat:[
+      {id:'c1',authorId:'demo_2',authorName:'Bob',text:'今どのへん？',ts:now_-5*60000},
+      {id:'c2',authorId:'demo_3',authorName:'Charlie',text:'津駅着いた！',ts:now_-3*60000},
+      {type:'system',text:'👹 鬼がTeam Aに指定されました',ts:now_-2*60000},
+    ],
+    missionChats:{},approvals:{},
+    routePoints:route,
+    createdAt:now_-30*60000,startedAt:now_-15*60000,lastUpdate:now_
+  };
+  // set oni snapshot
+  Object.values(players).filter(p=>p.team==='A').forEach(p=>{if(positions[p.id])game.oniPositionSnapshot[p.id]={...positions[p.id]};});
+
+  saveGame(game);
+  state.myId='demo_1';state.myName='Alice';state.isHost=false;state.gameCode=code;state.gameData=game;
+  state._escapeAlertShown=true;state._oniAlertShown=true;state._isDemoMode=true;
+  enterGame(game);
+  setTimeout(()=>showAlert('🎮','デモモード開始','Team A が鬼チームです！','red',0),500);
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+// Hide all tab contents on init
+document.getElementById('tab-content-mission').style.display='none';
+document.getElementById('tab-content-chat').style.display='none';
+document.getElementById('tab-content-status').style.display='none';
+
+// セッション復元: 再入室ボタンを表示
+(function() {
+  const sess = loadSession();
+  if (sess && sess.myId && sess.gameCode && (Date.now() - sess.ts < 24 * 60 * 60 * 1000)) {
+    const btn = document.getElementById('rejoin-btn');
+    if (btn) {
+      btn.style.display = 'block';
+      btn.textContent = '🔄 前のゲームに再入室 (' + sess.myName + ' / ルーム' + sess.gameCode + ')';
+    }
+  }
+})();
+
+async function tryRejoin() {
+  const sess = loadSession();
+  if (!sess || !sess.gameCode) { showNotif('❌ 前回のセッションがありません', 'red'); return; }
+  showNotif('🔄 再接続中...', '', 3000);
+  let game = null;
+  if (fbDb) {
+    try {
+      const snap = await fbDb.ref('games/' + sess.gameCode).once('value');
+      game = snap.val();
+    } catch(e) { console.error('rejoin fetch error', e); }
+  }
+  if (!game) game = loadGame();
+  if (!game || String(game.code) !== String(sess.gameCode)) {
+    showNotif('❌ ゲームデータが見つかりません', 'red');
+    clearSession(); document.getElementById('rejoin-btn').style.display = 'none'; return;
+  }
+  // プレイヤーがま� ゲームに存在するか確認
+  if (!game.players || !game.players[sess.myId]) {
+    showNotif('❌ このプレイヤーはゲームから削除されています', 'red');
+    clearSession(); return;
+  }
+  // 状態復元
+  state.myId = sess.myId;
+  state.myName = sess.myName;
+  state.gameCode = sess.gameCode;
+  state.isHost = sess.isHost || (game.hostId === sess.myId);
+  state.gameData = game;
+  const cfg = loadFbConfig();
+  if (cfg && !fbDb) initFirebase(cfg);
+  if (game.phase === 'playing') {
+    enterGame(game);
+    showNotif('✅ ゲームに再入室しました', 'green');
+  } else if (game.phase === 'lobby') {
+    openLobby(game, state.isHost);
+    showNotif('✅ ロビーに再入室しました', 'green');
+  } else {
+    showNotif('ゲームは終了しています', 'red');
+    clearSession();
+  }
+}
+</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+const HARDCODED_FB_CONFIG = {
+  apiKey: "AIzaSyBtD_vH2S-EQNpiX58WjUPkL0eYo_1rxoQ",
+  authDomain: "onigokko-a30cf.firebaseapp.com",
+  projectId: "onigokko-a30cf",
+  databaseURL: "https://onigokko-a30cf-default-rtdb.asia-southeast1.firebasedatabase.app",
+};
+if (typeof firebase !== 'undefined') {
+  if (initFirebase(HARDCODED_FB_CONFIG)) {
+    const btn = document.getElementById('fb-config-btn');
+    if (btn) btn.style.display = 'none';
+    console.log('Firebase initialized OK');
+  }
+} else {
+  console.warn('Firebase SDK未ロード。オフラインモードで動作します。');
+}
+</script>
+</body>
+</html>
+
